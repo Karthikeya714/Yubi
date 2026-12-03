@@ -1,7 +1,7 @@
 # VoiceGuard — Policy Rules (frozen at Phase 0)
 
-All rules are deterministic, case-insensitive, and run on text after Unicode NFKC normalisation and
-curly-quote → straight-quote folding. Patterns are defaults in `rules/config.py` and can be overridden.
+All rules are deterministic, case-insensitive, and run on text after length-preserving character folding
+(curly quotes → straight quotes, en/em dash → hyphen, nbsp → space; no NFKC). Patterns are defaults in `rules/config.py` and can be overridden.
 
 | ID | Name | Applies to | Severity | Definition |
 |---|---|---|---|---|
