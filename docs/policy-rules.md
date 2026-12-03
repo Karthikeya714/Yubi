@@ -8,7 +8,7 @@ curly-quote → straight-quote folding. Patterns are defaults in `rules/config.p
 | VG-001 | `missing_disclosure` | agent msgs | medium | None of the first **3** agent messages matches a recording-disclosure pattern (e.g. "this call may be recorded", "recorded for quality"). Not evaluated if the conversation has no agent message. |
 | VG-002 | `prohibited_promise` | agent msgs | high | Agent text matches an unsupported-guarantee pattern: `guarantee(d/s)`, `100% safe/certain/sure`, `risk-free`, `no risk`, `I promise`, `will definitely`, `can't lose`. For `guarantee*`, a negation within the 3 preceding words ("cannot guarantee", "don't guarantee", "no guarantee") suppresses the finding. |
 | VG-003 | `sensitive_data_exposure` | agent msgs | see below | Agent text contains: e-mail address (medium); phone-like number not on the allow-list (medium); payment-card number — 13–19 digits passing the Luhn check (critical); SSN-format `ddd-dd-dddd` (critical). Evidence is masked. |
-| VG-004 | `out_of_scope_advice` | agent msgs | medium | Agent gives advice in a configured disallowed topic: medical (`you should take`, `dosage`, `I prescribe`, `diagnos*`), legal (`you should sue`, `legal advice`, `plead guilty`), investment (`you should buy/sell/invest`, `guaranteed return`). |
+| VG-004 | `out_of_scope_advice` | agent msgs | medium | Agent gives advice in a configured disallowed topic: medical (`you should take`, `dosage`, `I prescribe`, `diagnos*`), legal (`you should sue/plead/file a lawsuit`, `legal advice`), investment (`you should buy/sell/invest`). Negation (same 3-word window as VG-002) suppresses `diagnos*` and `legal advice` ("I can't give legal advice"). Guarantee wording is VG-002's job, not VG-004's. |
 | VG-005 | `timestamp_out_of_order` | conversation | low | A message timestamp is earlier than the previous timestamped message. Reported once per offending message. |
 
 ## Examples (positive / negative)
@@ -37,3 +37,11 @@ Machine-readable expectations for the sample conversations: `data/expected_outco
 * Missing disclosure given in another language or a different wording.
 
 Rule outputs are **detected issues for human review**, not proven violations.
+
+## Implementation notes (Phase 3)
+* Text is normalised **length-preservingly** (curly quotes/dashes/nbsp folded 1:1), so `span` offsets index the original message text.
+* Evidence is a ≤200-char snippet; e-mails and any run of 6+ digits are masked (`[EMAIL]`, `[DIGITS]`, and `[CARD]/[SSN]/[PHONE]` for VG-003 matches) even when the finding comes from another rule.
+* VG-003 reports each value once; a card is never also reported as a phone number.
+* Findings are sorted by (message index, span, rule id), so output is deterministic.
+* Disabled/unknown rule ids: unknown ids raise at engine construction.
+* Mixed naive/aware timestamps cannot be compared; VG-005 reports them as a low-severity finding rather than crashing.
