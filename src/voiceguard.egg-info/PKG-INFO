@@ -1,5 +1,0 @@
-Metadata-Version: 2.4
-Name: voiceguard
-Version: 0.1.0
-Summary: Audit AI voice-agent transcripts for configured policy violations.
-Requires-Python: >=3.11
