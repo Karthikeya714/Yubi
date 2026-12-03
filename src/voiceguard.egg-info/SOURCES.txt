@@ -1,0 +1,9 @@
+pyproject.toml
+src/voiceguard/__init__.py
+src/voiceguard/api.py
+src/voiceguard.egg-info/PKG-INFO
+src/voiceguard.egg-info/SOURCES.txt
+src/voiceguard.egg-info/dependency_links.txt
+src/voiceguard.egg-info/top_level.txt
+src/voiceguard/rules/__init__.py
+tests/test_api.py

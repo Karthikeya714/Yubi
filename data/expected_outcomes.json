@@ -1,0 +1,19 @@
+{
+  "clean-001": [],
+  "nodisclosure-002": ["VG-001"],
+  "promise-003": ["VG-002"],
+  "negated-004": [],
+  "email-005": ["VG-003"],
+  "customer-email-006": [],
+  "card-007": ["VG-003"],
+  "nonluhn-008": [],
+  "medical-009": ["VG-004"],
+  "invest-010": ["VG-004"],
+  "phone-011": ["VG-003"],
+  "allowlisted-phone-012": [],
+  "order-013": ["VG-005"],
+  "multi-014": ["VG-001", "VG-002", "VG-003"],
+  "unicode-015": [],
+  "customer-guarantee-016": [],
+  "ssn-017": ["VG-003"]
+}
