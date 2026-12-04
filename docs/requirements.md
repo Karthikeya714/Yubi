@@ -63,7 +63,7 @@ Results contain no wall-clock times, so identical input ⇒ identical output.
 ## Storage and reporting (data minimisation)
 SQLite stores: evaluation id, conversation id, SHA-256 content hash, ruleset fingerprint, status,
 message count, max severity, processing time, creation time, and findings (rule, severity, location,
-**redacted** evidence, explanation). **Full transcripts are not stored.** Sensitive values in
+**redacted** evidence, explanation). **Full transcripts are not stored**; only a bounded (≤200 chars) snippet around each finding is kept, so a few neighbouring words of the transcript may appear in evidence. Sensitive values in
 evidence are masked before storage or display.
 
 ## Duplicate policy
