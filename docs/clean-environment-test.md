@@ -51,7 +51,8 @@ counted; the demo and the API do not need it.
 * Other Python versions: only 3.13.1 was tested (the project declares `>=3.11`).
 
 ## Re-verification at commit `baf5369` (after the generalisation fixes)
-A second fresh clone (`C:gcleaninal2epo`), same method, every exit code checked:
+A second fresh clone (C:/vgclean/final2/repo, a 15-character path), same method, every exit code checked:
+epo`), same method, every exit code checked:
 
 | Step | Result |
 |---|---|
