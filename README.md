@@ -4,7 +4,7 @@ Audits AI voice-agent call transcripts against configured policy rules and recor
 redacted evidence. Built for the VIT × Yubi challenge, Problem 4 (AI Voice Agent Safety & Invariant
 Verification). Findings are **detected issues for human review**, not proven violations.
 
-> Status: work in progress (Phases 0–7 complete). This README is extended in later phases
+> Status: work in progress (Phases 0–8 complete). This README is extended in later phases
 > (dashboard, benchmarks, one-command run, limitations).
 
 ## Setup
@@ -70,7 +70,22 @@ previous turn). Separate several calls with a line of `---`; an optional first l
 See [data/sample_transcript.txt](data/sample_transcript.txt).
 Manual verification steps: [docs/dashboard-manual-checklist.md](docs/dashboard-manual-checklist.md).
 
+## Benchmarks
+```bash
+python scripts/benchmark.py --quick                                   # ~15 s smoke run
+python scripts/benchmark.py --report docs/benchmark-results.md --json docs/benchmark-results.json   # full run, ~3 min
+python scripts/benchmark.py --sizes 1000 --db-sizes 100000 --repeats 1 --skip-http                  # 100,000 conversations
+python scripts/storage_microbench.py                                  # SQLite cost in isolation
+```
+Measured on one Windows laptop (i7-12700H, Python 3.13) with seeded synthetic data (~20 messages / 865 characters
+per conversation): the full service evaluated and stored **100,000 conversations in 90 s** (about 1,100 conversations/s,
+one process, one thread); with ~4,100-character transcripts it handled about 420 conversations/s. These are local
+prototype figures, not a production capacity claim; run-to-run variation is about ±20 %. The Phase 8 baseline
+was ~135 conversations/s before the storage fix. Full tables, environment, bottleneck analysis and what is *not*
+measured: [docs/scaling-analysis.md](docs/scaling-analysis.md), [docs/benchmark-results.md](docs/benchmark-results.md).
+
 ## Documentation
+* [docs/scaling-analysis.md](docs/scaling-analysis.md) — bottleneck, measured scale vs 100,000 calls/day, limits
 * [docs/known-limitations.md](docs/known-limitations.md) — Phase 7 bugs found and fixed, invariants tested, what remains
 * [docs/requirements.md](docs/requirements.md) — scope, input/output formats, severity, storage
 * [docs/policy-rules.md](docs/policy-rules.md) — the 5 rules, examples, known false positives/negatives

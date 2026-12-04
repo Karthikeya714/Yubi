@@ -1,0 +1,359 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-04T08:34:21+00:00",
+    "os": "Windows-11-10.0.26300-SP0",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700H",
+    "logical_cores": 20,
+    "ram_gb": 15.7,
+    "python": "3.13.1",
+    "sqlite": "3.45.3",
+    "packages": {
+      "fastapi": "0.165.1",
+      "uvicorn": "0.55.0",
+      "pydantic": "2.14.4",
+      "starlette": "1.10.0",
+      "httpx": "0.29.0",
+      "streamlit": "1.68.0"
+    },
+    "git": {
+      "commit": "10535fd4a0cb8360f81e0368043b26015ea615f2",
+      "dirty": false
+    },
+    "ruleset_fingerprint": "e27ced2db34a7d90",
+    "storage_note": "database in the OS temp directory; disk type not detected"
+  },
+  "config": {
+    "seed": 42,
+    "mean_messages": 20,
+    "sizes": [
+      1000,
+      10000,
+      50000
+    ],
+    "db_sizes": [
+      1000,
+      5000
+    ],
+    "http_size": 1000,
+    "threads": 4,
+    "repeats": 3,
+    "db_repeats": 1,
+    "command": "python scripts/benchmark.py --json docs/benchmark-results.json --report docs/benchmark-results.md"
+  },
+  "datasets": {
+    "1000": {
+      "conversations": 1000,
+      "messages": 19651,
+      "characters": 849879,
+      "avg_messages_per_conversation": 19.65,
+      "avg_chars_per_conversation": 849.9,
+      "sha256": "0b6ad52707ccde7cd17d78cc73d8d6702a497399c438c9e9a2c60388a33b26bf"
+    },
+    "5000": {
+      "conversations": 5000,
+      "messages": 99617,
+      "characters": 4310254,
+      "avg_messages_per_conversation": 19.92,
+      "avg_chars_per_conversation": 862.1,
+      "sha256": "6168c744ca1c7d978b24f852715584fce75e0ad2d991eabdf7395732d6565061"
+    },
+    "10000": {
+      "conversations": 10000,
+      "messages": 199834,
+      "characters": 8639286,
+      "avg_messages_per_conversation": 19.98,
+      "avg_chars_per_conversation": 863.9,
+      "sha256": "ca6991ec03bd2b7ed43014334d1f6f88989a9386eb22caa4bbaf01fade46b363"
+    },
+    "50000": {
+      "conversations": 50000,
+      "messages": 1001048,
+      "characters": 43256034,
+      "avg_messages_per_conversation": 20.02,
+      "avg_chars_per_conversation": 865.1,
+      "sha256": "d12878d33fafc0275bbf03908c63512469820d439b3815019b80599f9429a90e"
+    }
+  },
+  "results": [
+    {
+      "n": 1000,
+      "elapsed_s": 0.6291,
+      "throughput_per_s": 1589.5,
+      "mean_ms": 0.6291,
+      "evaluated": 1000,
+      "flagged": 232,
+      "findings": 323,
+      "p50_ms": 0.6222,
+      "p95_ms": 0.9507,
+      "p99_ms": 1.0704,
+      "max_ms": 1.4258,
+      "runs": 3,
+      "throughput_all_runs_per_s": [
+        1451.1,
+        1589.5,
+        1622.2
+      ],
+      "layer": "engine",
+      "dataset_n": 1000
+    },
+    {
+      "n": 1000,
+      "elapsed_s": 0.6079,
+      "throughput_per_s": 1644.9,
+      "mean_ms": 0.6079,
+      "evaluated": 1000,
+      "flagged": 232,
+      "findings": 323,
+      "p50_ms": 0.5988,
+      "p95_ms": 0.9171,
+      "p99_ms": 1.0562,
+      "max_ms": 1.3932,
+      "runs": 3,
+      "throughput_all_runs_per_s": [
+        1586.1,
+        1644.9,
+        1646.4
+      ],
+      "layer": "validate+engine",
+      "dataset_n": 1000
+    },
+    {
+      "n": 10000,
+      "elapsed_s": 6.1569,
+      "throughput_per_s": 1624.2,
+      "mean_ms": 0.6157,
+      "evaluated": 10000,
+      "flagged": 2371,
+      "findings": 3314,
+      "p50_ms": 0.6058,
+      "p95_ms": 0.9197,
+      "p99_ms": 1.0968,
+      "max_ms": 10.643,
+      "runs": 3,
+      "throughput_all_runs_per_s": [
+        1624.2,
+        1651.9,
+        1492.2
+      ],
+      "layer": "engine",
+      "dataset_n": 10000
+    },
+    {
+      "n": 10000,
+      "elapsed_s": 6.5247,
+      "throughput_per_s": 1532.6,
+      "mean_ms": 0.6525,
+      "evaluated": 10000,
+      "flagged": 2371,
+      "findings": 3314,
+      "p50_ms": 0.6464,
+      "p95_ms": 0.9729,
+      "p99_ms": 1.1345,
+      "max_ms": 2.587,
+      "runs": 3,
+      "throughput_all_runs_per_s": [
+        1480.1,
+        1543.0,
+        1532.6
+      ],
+      "layer": "validate+engine",
+      "dataset_n": 10000
+    },
+    {
+      "n": 50000,
+      "elapsed_s": 24.1977,
+      "throughput_per_s": 2066.3,
+      "mean_ms": 0.484,
+      "evaluated": 50000,
+      "flagged": 11653,
+      "findings": 16070,
+      "p50_ms": 0.4795,
+      "p95_ms": 0.7198,
+      "p99_ms": 0.8355,
+      "max_ms": 19.914,
+      "runs": 3,
+      "throughput_all_runs_per_s": [
+        1777.9,
+        2153.7,
+        2066.3
+      ],
+      "layer": "engine",
+      "dataset_n": 50000
+    },
+    {
+      "n": 50000,
+      "elapsed_s": 26.2326,
+      "throughput_per_s": 1906.0,
+      "mean_ms": 0.5247,
+      "evaluated": 50000,
+      "flagged": 11653,
+      "findings": 16070,
+      "p50_ms": 0.5186,
+      "p95_ms": 0.7858,
+      "p99_ms": 0.9312,
+      "max_ms": 3.5484,
+      "runs": 3,
+      "throughput_all_runs_per_s": [
+        1944.4,
+        1906.0,
+        1791.8
+      ],
+      "layer": "validate+engine",
+      "dataset_n": 50000
+    },
+    {
+      "n": 1000,
+      "elapsed_s": 0.7687,
+      "throughput_per_s": 1300.9,
+      "mean_ms": 0.7687,
+      "evaluated": 1000,
+      "flagged": 232,
+      "findings": 323,
+      "p50_ms": 0.6754,
+      "p95_ms": 1.0131,
+      "p99_ms": 1.4729,
+      "max_ms": 21.8063,
+      "runs": 1,
+      "throughput_all_runs_per_s": [
+        1300.9
+      ],
+      "layer": "service+sqlite",
+      "dataset_n": 1000
+    },
+    {
+      "n": 1000,
+      "elapsed_s": 0.8329,
+      "throughput_per_s": 1200.6,
+      "mean_ms": 0.8329,
+      "evaluated": 1000,
+      "flagged": 232,
+      "findings": 323,
+      "p50_ms": 0.7028,
+      "p95_ms": 16.3859,
+      "p99_ms": 64.2254,
+      "max_ms": 337.5661,
+      "runs": 1,
+      "throughput_all_runs_per_s": [
+        1200.6
+      ],
+      "layer": "service+sqlite x4 threads",
+      "dataset_n": 1000
+    },
+    {
+      "n": 1000,
+      "elapsed_s": 0.7628,
+      "throughput_per_s": 1310.9,
+      "mean_ms": 0.7628,
+      "evaluated": 1000,
+      "flagged": 232,
+      "findings": 323,
+      "p50_ms": 0.6675,
+      "p95_ms": 1.0082,
+      "p99_ms": 1.296,
+      "max_ms": 25.5828,
+      "runs": 1,
+      "throughput_all_runs_per_s": [
+        1310.9
+      ],
+      "layer": "service+sqlite+anchor (experiment)",
+      "dataset_n": 1000
+    },
+    {
+      "n": 5000,
+      "elapsed_s": 4.3154,
+      "throughput_per_s": 1158.6,
+      "mean_ms": 0.8631,
+      "evaluated": 5000,
+      "flagged": 1185,
+      "findings": 1643,
+      "p50_ms": 0.6852,
+      "p95_ms": 1.0124,
+      "p99_ms": 1.5114,
+      "max_ms": 358.5611,
+      "runs": 1,
+      "throughput_all_runs_per_s": [
+        1158.6
+      ],
+      "layer": "service+sqlite",
+      "dataset_n": 5000
+    },
+    {
+      "n": 5000,
+      "elapsed_s": 4.2065,
+      "throughput_per_s": 1188.6,
+      "mean_ms": 0.8413,
+      "evaluated": 5000,
+      "flagged": 1185,
+      "findings": 1643,
+      "p50_ms": 0.7229,
+      "p95_ms": 15.715,
+      "p99_ms": 49.4024,
+      "max_ms": 1009.6896,
+      "runs": 1,
+      "throughput_all_runs_per_s": [
+        1188.6
+      ],
+      "layer": "service+sqlite x4 threads",
+      "dataset_n": 5000
+    },
+    {
+      "n": 5000,
+      "elapsed_s": 3.9157,
+      "throughput_per_s": 1276.9,
+      "mean_ms": 0.7831,
+      "evaluated": 5000,
+      "flagged": 1185,
+      "findings": 1643,
+      "p50_ms": 0.6726,
+      "p95_ms": 1.0031,
+      "p99_ms": 1.8559,
+      "max_ms": 51.0178,
+      "runs": 1,
+      "throughput_all_runs_per_s": [
+        1276.9
+      ],
+      "layer": "service+sqlite+anchor (experiment)",
+      "dataset_n": 5000
+    },
+    {
+      "n": 1000,
+      "elapsed_s": 1.9404,
+      "throughput_per_s": 515.4,
+      "mean_ms": 1.9404,
+      "evaluated": 1000,
+      "flagged": 232,
+      "findings": 323,
+      "p50_ms": 1.843,
+      "p95_ms": 2.2134,
+      "p99_ms": 2.6524,
+      "max_ms": 26.7676,
+      "runs": 1,
+      "throughput_all_runs_per_s": [
+        515.4
+      ],
+      "layer": "http single (POST /evaluate)",
+      "dataset_n": 1000
+    },
+    {
+      "n": 1000,
+      "elapsed_s": 0.8968,
+      "throughput_per_s": 1115.1,
+      "mean_ms": 0.8968,
+      "evaluated": 1000,
+      "flagged": 232,
+      "findings": 323,
+      "batch_size": 100,
+      "requests": 10,
+      "request_p50_ms": 82.32,
+      "request_p95_ms": 111.03,
+      "request_max_ms": 111.03,
+      "runs": 1,
+      "throughput_all_runs_per_s": [
+        1115.1
+      ],
+      "layer": "http batch (100 per request)",
+      "dataset_n": 1000
+    }
+  ],
+  "problems": []
+}

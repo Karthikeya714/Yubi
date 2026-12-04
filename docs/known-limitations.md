@@ -42,7 +42,7 @@ or conflicting submissions (exactly one winner), hash-seed dependence (identical
   4-digit group of a long number can appear when the window cuts between groups.
 * **Duplicate policy:** a resubmission after the rule configuration changed returns the stored (older) result; it is
   not re-evaluated.
-* **API limits:** the 10 MB body limit and 1,000 records per batch are fixed; evaluations are synchronous, one
-  SQLite connection per operation (see the Phase 8 benchmark for what that costs).
+* **API limits:** the 10 MB body limit and 1,000 records per batch are fixed; evaluations are synchronous, with one
+  persistent SQLite connection per thread (see [scaling-analysis.md](scaling-analysis.md)).
 * **Concurrency** was tested with threads against one SQLite file, not with multiple server processes or machines.
 * All data used so far is synthetic or randomly generated; no real call data has been evaluated.
