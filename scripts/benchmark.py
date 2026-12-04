@@ -177,6 +177,7 @@ def layer_service(raws, tmp: str, threads: int = 1, anchor: bool = False):
     finally:
         if held:
             held.close()
+        svc.close()
     lat = [x[0] for x in results]
     evaluated = sum(o.status == "evaluated" for _, o in results)
     flagged = sum(o.result.status == "flagged" for _, o in results)
@@ -329,7 +330,7 @@ def run_benchmark(args) -> dict:
         results.append(agg)
         print(f"{agg['throughput_per_s']:>9.1f}/s  mean {agg['mean_ms']:.3f} ms  ({repeats} run(s))", flush=True)
 
-    with tempfile.TemporaryDirectory(prefix="voiceguard-bench-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="voiceguard-bench-", ignore_cleanup_errors=True) as tmp:
         warm = generate_dataset(min(200, max(args.sizes)), args.seed + 1000, args.mean_messages)
         print("Fast layers (no database)")
         for n in args.sizes:

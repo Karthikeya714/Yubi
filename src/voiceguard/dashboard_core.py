@@ -155,29 +155,37 @@ def run_evaluation(loaded: LoadedInput, engine: Optional[RuleEngine] = None) -> 
                        "code": "invalid_json", "detail": msg})
     results: dict[str, EvaluationResult] = {}
     t0 = time.perf_counter()
-    with tempfile.TemporaryDirectory(prefix="voiceguard-ui-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="voiceguard-ui-", ignore_cleanup_errors=True) as tmp:
         service = EvaluationService(Storage(str(Path(tmp) / "run.db")), engine)
-        for start in range(0, len(loaded.records), MAX_BATCH_SIZE):
-            chunk = loaded.records[start:start + MAX_BATCH_SIZE]
-            batch = service.evaluate_batch(chunk)
-            for item in batch.items:
-                counts[item.status] += 1
-                pos = loaded.positions[start + item.index]
-                if item.evaluation_id and item.evaluation_id not in results:
-                    res = service.get_result(item.evaluation_id)
-                    if res is not None:
-                        results[item.evaluation_id] = res
-                if item.status in ("rejected", "conflict", "error", "duplicate"):
-                    err = item.error
-                    detail = "; ".join(f"{d.loc}: {d.msg}" for d in err.details[:3]) if err and err.details \
-                        else (err.message if err else "Identical to an earlier record in this file.")
-                    issues.append({"position": pos, "conversation_id": item.conversation_id,
-                                   "outcome": item.status, "code": err.code if err else "duplicate",
-                                   "detail": detail})
+        try:
+            _evaluate_all(service, loaded, counts, issues, results)
+        finally:
+            service.close()                      # release the file so the temp dir can be deleted
     elapsed = time.perf_counter() - t0
     return Report(source=loaded.name, records_read=len(loaded.records) + len(loaded.malformed),
                   outcome_counts=counts, results=list(results.values()), issues=issues,
                   elapsed_s=elapsed, engine_fingerprint=engine.fingerprint)
+
+
+def _evaluate_all(service, loaded, counts, issues, results) -> None:
+    """Evaluate all loaded records in chunks of MAX_BATCH_SIZE, filling counts/issues/results."""
+    for start in range(0, len(loaded.records), MAX_BATCH_SIZE):
+        chunk = loaded.records[start:start + MAX_BATCH_SIZE]
+        batch = service.evaluate_batch(chunk)
+        for item in batch.items:
+            counts[item.status] += 1
+            pos = loaded.positions[start + item.index]
+            if item.evaluation_id and item.evaluation_id not in results:
+                res = service.get_result(item.evaluation_id)
+                if res is not None:
+                    results[item.evaluation_id] = res
+            if item.status in ("rejected", "conflict", "error", "duplicate"):
+                err = item.error
+                detail = "; ".join(f"{d.loc}: {d.msg}" for d in err.details[:3]) if err and err.details \
+                    else (err.message if err else "Identical to an earlier record in this file.")
+                issues.append({"position": pos, "conversation_id": item.conversation_id,
+                               "outcome": item.status, "code": err.code if err else "duplicate",
+                               "detail": detail})
 
 
 def findings_frame(report: Report) -> pd.DataFrame:

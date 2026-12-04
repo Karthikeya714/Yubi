@@ -6,6 +6,8 @@ Data minimisation: transcripts are NOT stored, only metadata, a content hash and
 from __future__ import annotations
 
 import sqlite3
+import threading
+import weakref
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -56,36 +58,89 @@ class StoredRef:
     content_hash: str
 
 
+class _Handle:
+    """Owns one SQLite connection. Closes it when the owning thread ends (the handle is
+    dropped with the thread-local storage) or when Storage.close() is called."""
+    __slots__ = ("conn", "__weakref__")
+
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    def close(self) -> None:
+        conn, self.conn = self.conn, None
+        if conn is not None:
+            try:
+                conn.close()
+            except sqlite3.Error:
+                pass
+
+    def __del__(self) -> None:
+        self.close()
+
+
 class Storage:
+    """SQLite storage. Each thread keeps ONE persistent connection (opening and closing a
+    connection per operation cost ~5 ms each on the benchmark machine, versus ~0.05 ms for a
+    commit on an open connection; see docs/scaling-analysis.md)."""
+
     def __init__(self, path: str):
         self.path = path
+        self._local = threading.local()
+        self._handles: "weakref.WeakSet[_Handle]" = weakref.WeakSet()
+        self._lock = threading.Lock()
         with self._conn() as c:
             c.execute("PRAGMA journal_mode=WAL")
             c.executescript(SCHEMA)
 
+    def close(self) -> None:
+        """Close every connection this Storage opened. Call once no operation is in flight
+        (e.g. before deleting the database file; Windows cannot delete an open file)."""
+        with self._lock:
+            handles = list(self._handles)
+        for h in handles:
+            h.close()
+        self._local = threading.local()
+
+    def _handle(self) -> _Handle:
+        h = getattr(self._local, "h", None)
+        if h is None or h.conn is None:
+            try:
+                conn = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
+                conn.execute("PRAGMA foreign_keys=ON")
+                conn.execute("PRAGMA synchronous=NORMAL")
+            except sqlite3.Error as exc:
+                raise StorageError("database unavailable") from exc
+            h = _Handle(conn)
+            self._local.h = h
+            with self._lock:
+                self._handles.add(h)
+        return h
+
+    def _discard(self, h: _Handle) -> None:
+        h.close()
+        self._local.h = None                      # the next operation opens a fresh connection
+
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
-        """One connection per operation; commit on success, roll back on any failure."""
+        """Commit on success, roll back on any failure. A connection that hit a database error
+        is discarded so a transient failure cannot poison later operations."""
+        h = self._handle()
+        conn = h.conn
         try:
-            conn = sqlite3.connect(self.path, timeout=30)
-        except sqlite3.Error as exc:
-            raise StorageError("database unavailable") from exc
-        try:
-            conn.execute("PRAGMA foreign_keys=ON")
-            conn.execute("PRAGMA synchronous=NORMAL")
             yield conn
             conn.commit()
         except sqlite3.IntegrityError:
             conn.rollback()
             raise
         except sqlite3.Error as exc:
-            conn.rollback()
+            self._discard(h)
             raise StorageError("database operation failed") from exc
         except BaseException:
-            conn.rollback()
+            try:
+                conn.rollback()
+            except sqlite3.Error:
+                self._discard(h)
             raise
-        finally:
-            conn.close()
 
     def ping(self) -> None:
         with self._conn() as c:

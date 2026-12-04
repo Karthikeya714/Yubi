@@ -107,6 +107,9 @@ class EvaluationService:
             items.append(item)
         return BatchResult(total=len(raws), counts=counts, items=items)
 
+    def close(self) -> None:
+        self.storage.close()
+
     def get_result(self, evaluation_id: str) -> Optional[EvaluationResult]:
         return self.storage.get_result(evaluation_id)
 

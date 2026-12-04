@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import threading
+from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 from fastapi import Body, FastAPI, Path, Request, Response
@@ -85,13 +86,20 @@ ERR = {"model": ErrorResponse}
 
 
 def create_app(service: Optional[EvaluationService] = None) -> FastAPI:
-    app = FastAPI(
-        title="VoiceGuard", version=__version__,
-        description="Audit voice-agent transcripts against configured policies. "
-                    "Findings are detected issues for human review, not proven violations.")
     lock = threading.Lock()
     holder: dict[str, Any] = {"svc": service}
+    owned = service is None                          # only close a service this app created itself
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        if owned and holder["svc"] is not None:
+            holder["svc"].close()
+
+    app = FastAPI(
+        lifespan=lifespan, title="VoiceGuard", version=__version__,
+        description="Audit voice-agent transcripts against configured policies. "
+                    "Findings are detected issues for human review, not proven violations.")
     def svc() -> EvaluationService:
         """Create the default service lazily so importing the module has no side effects."""
         if holder["svc"] is None:
