@@ -15,7 +15,7 @@ Start: `streamlit run src/voiceguard/dashboard.py` → http://localhost:8501
 | 8 | Upload a `.jsonl` containing one valid line, one `{broken`, and one record missing `messages` | Warning "2 rejected…", issues table lists source line numbers and reasons, no transcript text echoed |
 | 9 | Upload a `.json` file with invalid JSON | Red error "Could not load the file", no metrics, no traceback |
 | 10 | Upload a file where every conversation is compliant | Green "No issues were detected" and 0.0 % flagged |
-| 11 | Upload `data/sample_transcript.txt` | 2 processed, 1 flagged (VG-002 and VG-003 on `txt-demo-1`) |
+| 11 | Upload `data/sample_transcript.txt` | 2 processed, 2 flagged (`txt-demo-1`: VG-002 and VG-003; `txt-demo-2`: VG-001) |
 | 12 | Re-run the sample twice | Identical numbers each time (each run uses a fresh temporary database) |
 
 Cross-check: the totals in step 2 equal `data/expected_outcomes.json` (17 entries, 10 with rules).
