@@ -13,6 +13,14 @@ from voiceguard.paths import data_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Packaging checks need repository files (and git) that the runtime Docker image deliberately does not contain.
+needs_repo_files = pytest.mark.skipif(
+    not all((ROOT / f).exists() for f in ("requirements.txt", "requirements-dashboard.txt", "requirements.lock",
+                                         "pyproject.toml", "Dockerfile", ".dockerignore")),
+    reason="repository packaging files are not present (running inside the runtime image)")
+needs_git_checkout = pytest.mark.skipif(shutil.which("git") is None or not (ROOT / ".git").exists(),
+                                        reason="not a git checkout, or git is not installed")
+
 
 def test_demo_passes_and_writes_report_and_database(tmp_path, capsys):
     assert cli.main(["demo", "--out", str(tmp_path)]) == 0
@@ -106,6 +114,7 @@ def _pins(text):
     return dict(m.groups() for m in re.finditer(r"^([A-Za-z0-9_.\-]+)==([0-9][^\s;#]*)", text, re.M))
 
 
+@needs_repo_files
 def test_pins_agree_across_requirements_pyproject_and_lock():
     core = _pins((ROOT / "requirements.txt").read_text(encoding="utf-8"))
     dash_text = (ROOT / "requirements-dashboard.txt").read_text(encoding="utf-8")
@@ -145,6 +154,7 @@ def test_core_modules_import_without_streamlit_or_pandas():
     assert r.stdout.strip() == "ok", r.stderr
 
 
+@needs_repo_files
 def test_dockerfile_is_pinned_runs_unprivileged_and_defaults_to_the_demo():
     d = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "pip install -r requirements.lock" in d and "USER voiceguard" in d
@@ -154,6 +164,7 @@ def test_dockerfile_is_pinned_runs_unprivileged_and_defaults_to_the_demo():
     assert ".venv" in ignore and ".git" in ignore
 
 
+@needs_git_checkout
 def test_no_secret_like_files_are_tracked():
     files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split()
     bad = [f for f in files if re.search(r"(^|/)(\.env|.*secret.*|.*credential.*|.*\.pem|.*\.key)$", f, re.I)

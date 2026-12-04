@@ -40,10 +40,9 @@ counted; the demo and the API do not need it.
    the suite in the core-only environment; fixed.
 
 ## Not verified
-* **Docker.** The `Dockerfile` and `.dockerignore` are written and statically checked by tests (pinned lock file,
-  non-root user, default `demo` command), but the image was **never built or run**: the Docker daemon was not
-  running on the development machine. Treat the Docker instructions as untested until `docker build -t voiceguard .`
-  and `docker run --rm voiceguard` have been run.
+* **Docker on Linux/macOS hosts and bind mounts.** Docker was tested only on Windows 11 (Docker Desktop, Linux
+  containers; see below). A bind-mounted host folder owned by another user may not be writable by the container user
+  (uid 10001); named volumes were tested and work.
 * Linux and macOS: the commands are standard, but only Windows 11 was used.
 * `requirements.lock` was produced on Windows; it contains `colorama`, which is harmless elsewhere, and a fresh
   `pip install -r requirements.txt` resolved one transitive package (`idna`) to a newer version than the lock
@@ -65,5 +64,24 @@ epo`), same method, every exit code checked:
 | `python -m pytest`, with the dashboard extra | **370 passed** |
 | `python -m voiceguard dashboard --port 8789` | health endpoint `ok` after 1 s |
 
-Docker is still **not verified** (the daemon was not running).
+## Docker (Docker Desktop 29.7.2, Linux containers on Windows 11), at commit `baf5369` plus test-skip changes
+Docker Desktop was not running earlier; it was started and the image was built and exercised end to end.
 
+| Step | Result |
+|---|---|
+| `docker build -t voiceguard .` | exit 0, 142 s (includes pulling `python:3.13-slim` and installing the pinned lock file); image 845 MB |
+| `docker run --rm voiceguard` (default command = demo) | exit 0, about 3 s including container start; 17 processed / 10 flagged; both checks PASS |
+| `docker run --rm --entrypoint id voiceguard` | uid 10001 (non-root) |
+| API container, `-p 18000:8000 -v vgdata:/data`, `voiceguard serve --host 0.0.0.0` | `/health` ok; `POST /evaluate` 201 (VG-001, VG-002, VG-003 account number high and e-mail medium); response contained neither the raw account number nor the e-mail |
+| `docker restart` of that container | `GET /results/<id>` returned the stored result (database survived in the volume); an identical re-POST returned 200 (duplicate) |
+| Dashboard container, `voiceguard dashboard --host 0.0.0.0` | Streamlit health endpoint `ok` after 3 s; no errors in the log |
+| `docker run -v <data folder>:/work:ro voiceguard evaluate /work/sample_transcript.txt` | 2 conversations evaluated, 2 flagged |
+| `docker run -v <folder>:/app/output voiceguard demo` | `demo-report.json` and `demo.db` written on the host |
+| Test suite inside the image (`--entrypoint python voiceguard -m pytest`) | **367 passed, 3 skipped** (three repository-packaging tests skip because the image has no `Dockerfile`, `requirements.txt` or `git`) |
+| Rebuild after a test-only change | 13 s (dependency layers cached) |
+
+The first in-image test run had **3 failures**: the three packaging tests above assumed a git checkout. They now skip with
+an explicit reason when those files or git are absent, and still run (and pass) in a normal checkout.
+
+Time from `docker build` to a finished demo: about 145 s on this machine and network (142 s build + 3 s run), which is inside the
+three-minute limit but depends on network speed and on whether the base image is already cached.

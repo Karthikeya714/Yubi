@@ -46,9 +46,15 @@ docker run --rm -p 8000:8000 voiceguard serve --host 0.0.0.0  # API
 docker run --rm -p 8501:8501 voiceguard dashboard --host 0.0.0.0
 docker run --rm --entrypoint python voiceguard -m pytest      # tests inside the image
 ```
-The image installs the exact pinned set in `requirements.lock` and runs as a non-root user.
-**Status: the Dockerfile has not been build-tested yet** (the Docker daemon was not running when it was written); the
-non-Docker path above has been tested from a clean clone.
+The image installs the exact pinned set in `requirements.lock` (so it includes the dashboard), is about 845 MB, and
+runs as a non-root user (uid 10001). To keep data between container runs, mount a volume at `/data`
+(`-v vgdata:/data`); to get the demo report on the host, mount a folder at `/app/output`.
+**Verified (Docker 29.7 on Windows 11, Linux containers):** `docker build` succeeded (142 s including the base-image
+download and a fresh dependency install), `docker run --rm voiceguard` ran the demo in about 3 s with both checks
+passing, the API and dashboard containers started and answered, a stored result survived a container restart through the
+volume, and the test suite passed inside the image (367 passed, 3 repository-only tests skipped). Details:
+[docs/clean-environment-test.md](docs/clean-environment-test.md). Not tested: other hosts (Linux/macOS Docker), and bind-mounting
+a host folder owned by another user on Linux, where the container user (uid 10001) may need write permission.
 
 ### Tests
 ```bash
