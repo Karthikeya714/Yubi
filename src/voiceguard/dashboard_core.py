@@ -11,9 +11,8 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
-import pandas as pd
 
 from .paths import SAMPLE_FILE, data_file
 from .rules import RULE_IDS, RuleEngine
@@ -21,6 +20,9 @@ from .schemas import MAX_BATCH_SIZE, EvaluationResult
 from .service import EvaluationService
 from .storage import Storage
 from .validation import parse_jsonl
+
+if TYPE_CHECKING:                       # pandas is an optional (dashboard) dependency, imported lazily
+    import pandas as pd
 
 MAX_UI_RECORDS = 5_000
 MAX_FILE_BYTES = 20 * 1024 * 1024
@@ -190,6 +192,7 @@ def _evaluate_all(service, loaded, counts, issues, results) -> None:
 
 
 def findings_frame(report: Report) -> pd.DataFrame:
+    import pandas as pd
     rows = [{"conversation_id": r.conversation_id, "rule_id": f.rule_id, "rule_name": f.rule_name,
              "severity": f.severity.value, "message_index": f.message_index, "speaker": f.speaker,
              "evidence": f.evidence, "explanation": f.explanation}
@@ -210,6 +213,7 @@ def filter_findings(df: pd.DataFrame, severities: list[str], rules: list[str]) -
 
 def severity_breakdown(report: Report) -> pd.DataFrame:
     """Conversations by their highest-severity finding."""
+    import pandas as pd
     counts = {s: 0 for s in SEVERITIES}
     for r in report.results:
         if r.max_severity is not None:
@@ -218,6 +222,7 @@ def severity_breakdown(report: Report) -> pd.DataFrame:
 
 
 def rule_breakdown(report: Report) -> pd.DataFrame:
+    import pandas as pd
     findings = {r: 0 for r in RULE_IDS}
     convs = {r: 0 for r in RULE_IDS}
     for res in report.results:

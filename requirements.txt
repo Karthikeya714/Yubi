@@ -1,7 +1,6 @@
+# Core: API, CLI/demo, rule engine, tests. Install this for the quick start.
 fastapi==0.165.1
 uvicorn==0.55.0
 pydantic==2.14.4
 httpx==0.29.0
-streamlit==1.68.0
 pytest==9.2.0
-pandas==3.1.2

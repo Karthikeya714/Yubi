@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -79,14 +80,16 @@ def test_serve_and_dashboard_invocations(monkeypatch):
     assert seen["kwargs"] == {"factory": True, "host": "0.0.0.0", "port": 9000}
     calls = []
     monkeypatch.setattr(cli.subprocess, "call", lambda cmd: calls.append(cmd) or 0)
+    monkeypatch.setattr(cli.importlib.util, "find_spec", lambda name: object())   # pretend the extras are installed
     assert cli.main(["dashboard", "--port", "9501"]) == 0
     cmd = calls[0]
     assert cmd[1:4] == ["-m", "streamlit", "run"] and cmd[4].endswith("dashboard.py") and "9501" in cmd
 
 
 def test_python_dash_m_voiceguard_demo_runs_in_a_fresh_process(tmp_path):
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}          # works whether or not the package is installed
     r = subprocess.run([sys.executable, "-m", "voiceguard", "demo", "--out", str(tmp_path)], cwd=ROOT,
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, timeout=120, env=env)
     assert r.returncode == 0, r.stderr
     assert r.stdout.count("PASS") == 2
 
@@ -103,17 +106,43 @@ def _pins(text):
     return dict(m.groups() for m in re.finditer(r"^([A-Za-z0-9_.\-]+)==([0-9][^\s;#]*)", text, re.M))
 
 
-def test_direct_dependency_pins_agree_across_requirements_pyproject_and_lock():
-    req = _pins((ROOT / "requirements.txt").read_text(encoding="utf-8"))
+def test_pins_agree_across_requirements_pyproject_and_lock():
+    core = _pins((ROOT / "requirements.txt").read_text(encoding="utf-8"))
+    dash_text = (ROOT / "requirements-dashboard.txt").read_text(encoding="utf-8")
+    dash = _pins(dash_text)
     lock = _pins((ROOT / "requirements.lock").read_text(encoding="utf-8"))
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    declared = _pins("\n".join(re.findall(r'"([^"]+==[^"]+)"', pyproject)))
-    assert declared and set(declared) <= set(req)
-    for name, version in req.items():
-        assert lock.get(name) == version, f"{name}: requirements.txt {version} vs lock {lock.get(name)}"
-    for name, version in declared.items():
-        assert req[name] == version
-    assert all(re.fullmatch(r"[0-9][^\s]*", v) for v in lock.values()) and len(lock) > len(req)
+    deps_block = re.search(r"^dependencies = \[(.*?)\]", pyproject, re.S | re.M).group(1)
+    quoted = lambda block: _pins("\n".join(re.findall(r'"([^"]+==[^"]+)"', block)))
+    declared = quoted(deps_block)
+    extras = quoted(re.search(r"dashboard = \[(.*?)\]", pyproject).group(1))
+    dev = quoted(re.search(r"dev = \[(.*?)\]", pyproject).group(1))
+    assert "-r requirements.txt" in dash_text
+    assert set(declared) | set(dev) == set(core)                    # pyproject deps + dev extra == requirements.txt
+    assert set(extras) == set(dash)                                 # dashboard extra == requirements-dashboard.txt
+    for name, version in {**core, **dash}.items():
+        assert lock.get(name) == version, f"{name}: pinned {version} vs lock {lock.get(name)}"
+    for src in (declared, extras, dev):
+        for name, version in src.items():
+            assert {**core, **dash}[name] == version
+    assert len(lock) > len(core) + len(dash)                        # the lock also pins transitive packages
+
+
+def test_dashboard_command_explains_missing_extras(monkeypatch, capsys):
+    monkeypatch.setattr(cli.importlib.util, "find_spec", lambda name: None)
+    assert cli.main(["dashboard"]) == 2
+    assert "requirements-dashboard.txt" in capsys.readouterr().err
+
+
+def test_core_modules_import_without_streamlit_or_pandas():
+    code = ("import sys\n"
+            "for m in ('streamlit', 'pandas'):\n"
+            "    sys.modules[m] = None\n"                       # makes `import streamlit/pandas` raise ImportError
+            "import voiceguard.cli, voiceguard.api, voiceguard.dashboard_core, voiceguard.service\n"
+            "print('ok')")
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,
+                       env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
+    assert r.stdout.strip() == "ok", r.stderr
 
 
 def test_dockerfile_is_pinned_runs_unprivileged_and_defaults_to_the_demo():

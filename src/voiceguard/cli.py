@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import subprocess
@@ -105,11 +106,11 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     print(f"Outcomes: {c}")
     for issue in rep.issues[:20]:
         print(f"  record {issue['position']}: {issue['outcome']} ({issue['code']}) {issue['detail']}")
-    df = core.findings_frame(rep)
-    if not df.empty:
+    findings = [(r.conversation_id, f) for r in rep.results for f in r.findings]
+    if findings:
         print("\nFindings (evidence is masked):")
-        for _, r in df.iterrows():
-            print(f"  {r.conversation_id}  {r.rule_id}  {r.severity:8s} {r.evidence}")
+        for cid, f in findings:
+            print(f"  {cid}  {f.rule_id}  {f.severity.value:8s} {f.evidence}")
     if args.out:
         Path(args.out).write_text(json.dumps([r.model_dump(mode="json") for r in rep.results], indent=2),
                                   encoding="utf-8")
@@ -124,6 +125,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def cmd_dashboard(args: argparse.Namespace) -> int:
+    if importlib.util.find_spec("streamlit") is None or importlib.util.find_spec("pandas") is None:
+        print("error: the dashboard needs the optional extras: pip install -r requirements-dashboard.txt",
+              file=sys.stderr)
+        return 2
     app = Path(__file__).with_name("dashboard.py")
     cmd = [sys.executable, "-m", "streamlit", "run", str(app), "--server.address", args.host,
            "--server.port", str(args.port), "--server.headless", "true", "--browser.gatherUsageStats", "false"]

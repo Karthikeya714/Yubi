@@ -1,0 +1,4 @@
+# Core + the optional Streamlit dashboard (adds ~330 MB and roughly 90 s of install time).
+-r requirements.txt
+streamlit==1.68.0
+pandas==3.1.2

@@ -8,17 +8,16 @@ version = "0.1.0"
 description = "Audit AI voice-agent transcripts for configured policy violations."
 readme = "README.md"
 requires-python = ">=3.11"
-# Direct dependencies, pinned to the versions tested (kept in sync with requirements.txt by a test).
+# Core runtime dependencies, pinned to the versions tested (kept in sync with requirements.txt by a test).
 dependencies = [
     "fastapi==0.165.1",
     "uvicorn==0.55.0",
     "pydantic==2.14.4",
     "httpx==0.29.0",
-    "streamlit==1.68.0",
-    "pandas==3.1.2",
 ]
 
 [project.optional-dependencies]
+dashboard = ["streamlit==1.68.0", "pandas==3.1.2"]
 dev = ["pytest==9.2.0"]
 
 [project.scripts]

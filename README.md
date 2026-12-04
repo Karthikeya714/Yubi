@@ -8,26 +8,33 @@ Verification). Findings are **detected issues for human review**, not proven vio
 
 ## Quick start - one command
 Prerequisite: **Python 3.11+** (developed and tested on 3.13). No API keys, accounts or network access are
-needed to run the demo; it uses only the bundled synthetic sample data.
+needed to *run* the demo (the install step needs the network); it uses only the bundled synthetic sample data.
 
 ```bash
 git clone <this repository> && cd <repository folder>
 python -m venv .venv
 .venv/Scripts/activate                  # Windows;   source .venv/bin/activate on Linux/macOS
-pip install -r requirements.txt && pip install -e . --no-deps
+pip install -r requirements.txt && pip install -e . --no-deps      # core: API, CLI, rules, tests (~50 MB)
 python -m voiceguard demo               # <- the one command: runs the sample workflow end to end
 ```
 `demo` evaluates the 17 sample conversations through the real service and a real SQLite database
 (`output/demo.db`), prints a per-conversation table and summary, writes `output/demo-report.json`, and runs two
 checks: (1) every outcome equals `data/expected_outcomes.json`, (2) every result read back from SQLite equals a fresh
-evaluation. It exits with status 0 only if both pass. It takes about a second once the dependencies are installed.
+evaluation. It exits with status 0 only if both pass. On the development machine the command itself took about 7 s
+wall-clock (mostly Python start-up; the evaluation of the 17 conversations takes ~0.03 s).
 
 Other commands (same entry point):
 ```bash
 python -m voiceguard evaluate my_calls.jsonl     # your own .txt / .json / .jsonl file, summary in the terminal
 python -m voiceguard serve                       # REST API on http://127.0.0.1:8000  (docs at /docs)
+pip install -r requirements-dashboard.txt        # optional: adds Streamlit + pandas (~330 MB)
 python -m voiceguard dashboard                   # Streamlit dashboard on http://127.0.0.1:8501
 ```
+**Install time (measured on the development machine, Windows 11, Python 3.13, home broadband, clean clone):**
+core `requirements.txt` ≈ 30 s; with the dashboard extra ≈ 2 min. Times depend on your network.
+**Windows note:** keep the project path short (for example `C:g`). With a 122-character project path the Streamlit
+install failed with `No such file or directory` on very deeply nested files (Windows' 260-character path limit);
+a short path fixed it. I did not test the core install at long paths.
 
 ### With Docker (`Dockerfile` provided)
 ```bash
@@ -45,8 +52,10 @@ non-Docker path above has been tested from a clean clone.
 ```bash
 python -m pytest                    # run from the repository root (tests read data/ by relative path)
 ```
-All dependencies are pinned: direct versions in `requirements.txt` / `pyproject.toml`, the complete tested
-environment in `requirements.lock` (a test keeps them consistent).
+With the core install the dashboard tests are skipped (269 passed, 4 skipped when last run); with
+`requirements-dashboard.txt` installed all 281 run. All dependencies are pinned: direct versions in
+`requirements.txt`, `requirements-dashboard.txt` and `pyproject.toml`, the complete tested environment in
+`requirements.lock` (used by the Dockerfile); a test keeps them consistent.
 
 ## Run the API
 ```bash

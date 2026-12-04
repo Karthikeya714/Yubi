@@ -1,9 +1,12 @@
+import importlib.util
 import json
 
 import pytest
 
 from voiceguard import dashboard_core as core
 
+needs_pandas = pytest.mark.skipif(importlib.util.find_spec("pandas") is None,
+                                  reason="pandas (dashboard extra) not installed")
 EXPECTED = json.load(open("data/expected_outcomes.json", encoding="utf-8"))
 
 
@@ -26,6 +29,7 @@ def test_sample_run_matches_expected_outcomes():
         assert sorted({f.rule_id for f in r.findings}) == EXPECTED[r.conversation_id]
 
 
+@needs_pandas
 def test_counts_agree_with_findings_and_breakdowns():
     rep = core.run_evaluation(core.load_records(*core.sample_input()))
     df = core.findings_frame(rep)
@@ -35,6 +39,7 @@ def test_counts_agree_with_findings_and_breakdowns():
     assert df["conversation_id"].nunique() == rep.flagged
 
 
+@needs_pandas
 def test_filters():
     rep = core.run_evaluation(core.load_records(*core.sample_input()))
     df = core.findings_frame(rep)
@@ -55,6 +60,7 @@ def test_malformed_lines_rejected_but_counted():
     assert "broken" not in json.dumps(rep.issues)
 
 
+@needs_pandas
 def test_duplicates_and_conflicts_not_double_counted():
     data = jsonl(conv("a", "risk-free"), conv("a", "risk-free"), conv("a", "different"), conv("b"))
     rep = core.run_evaluation(core.load_records("x.jsonl", data))

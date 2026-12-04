@@ -1,7 +1,11 @@
 import json
 from pathlib import Path
 
-from streamlit.testing.v1 import AppTest
+import pytest
+
+pytest.importorskip("streamlit")
+pytest.importorskip("pandas")
+from streamlit.testing.v1 import AppTest  # noqa: E402
 
 APP = str(Path(__file__).resolve().parents[1] / "src" / "voiceguard" / "dashboard.py")
 
