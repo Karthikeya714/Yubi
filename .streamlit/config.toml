@@ -1,0 +1,5 @@
+[server]
+maxUploadSize = 20          # MB; matches MAX_FILE_BYTES in dashboard_core.py
+
+[browser]
+gatherUsageStats = false

@@ -4,7 +4,7 @@ Audits AI voice-agent call transcripts against configured policy rules and recor
 redacted evidence. Built for the VIT × Yubi challenge, Problem 4 (AI Voice Agent Safety & Invariant
 Verification). Findings are **detected issues for human review**, not proven violations.
 
-> Status: work in progress (Phases 0–5 complete). This README is extended in later phases
+> Status: work in progress (Phases 0–6 complete). This README is extended in later phases
 > (dashboard, benchmarks, one-command run, limitations).
 
 ## Setup
@@ -54,6 +54,17 @@ curl localhost:8000/metrics/summary
 ```
 Duplicate policy: same `conversation_id` + same content → stored result returned (200, nothing
 rewritten); same id + different content → 409, original untouched.
+
+## Dashboard
+```bash
+streamlit run src/voiceguard/dashboard.py     # http://localhost:8501
+```
+Choose **Sample data** (or upload a `.json`/`.jsonl` file of up to 5,000 conversations), then
+**Run evaluation**. It shows conversations processed, flagged count and share, processing time,
+breakdowns by severity and rule, and a findings table (filterable by severity and rule) with masked
+evidence and explanations. Each run uses its own temporary database, so numbers always describe
+the file you just loaded. The dashboard labels findings as *detected issues*, not proven violations.
+Manual verification steps: [docs/dashboard-manual-checklist.md](docs/dashboard-manual-checklist.md).
 
 ## Documentation
 * [docs/requirements.md](docs/requirements.md) — scope, input/output formats, severity, storage
