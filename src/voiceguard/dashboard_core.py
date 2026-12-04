@@ -42,7 +42,8 @@ class LoadedInput:
     name: str
     records: list[Any]
     positions: list[int]                 # 1-based line (JSONL) or index (JSON) of each record
-    malformed: list[tuple[int, str]] = field(default_factory=list)  # (line, safe message)
+    malformed: list[tuple[int, str]] = field(default_factory=list)  # (line or block number, safe message)
+    malformed_code: str = "invalid_json"
 
 
 @dataclass
@@ -54,6 +55,7 @@ class Report:
     issues: list[dict]                    # one row per non-evaluated record
     elapsed_s: float
     engine_fingerprint: str
+    no_agent_conversations: int = 0       # evaluated conversations with no agent message (agent rules cannot apply)
 
     @property
     def processed(self) -> int:
@@ -78,30 +80,55 @@ def sample_input() -> tuple[str, bytes]:
     return path.name, path.read_bytes()
 
 
-_SPEAKER = re.compile(r"^\s*(agent|customer)\s*:\s?(.*)$", re.I)
+# Speaker labels accepted in .txt transcripts (case-insensitive). The agent side is the AI voice agent.
+AGENT_LABELS = ("ai voice agent", "ai agent", "voice agent", "virtual agent", "ai assistant", "agent",
+                "ai", "bot", "assistant")
+CUSTOMER_LABELS = ("customer", "caller", "client", "user")
+_label_re = lambda label: r"\s+".join(re.escape(w) for w in label.split())
+_SPEAKER = re.compile(
+    r"^\s*(" + "|".join(_label_re(l) for l in sorted(AGENT_LABELS + CUSTOMER_LABELS, key=len, reverse=True))
+    + r")\s*:\s?(.*)$", re.I)
+_LABEL_LIKE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9 _.\-]{0,29}?)\s*:(?:\s|$)")   # "Something: text"
 _ID_HEADER = re.compile(r"^\s*#\s*conversation_id\s*:\s*(\S+)\s*$", re.I)
+LABEL_HELP = "Start each line with Agent: or Customer: (also AI Agent, Bot, Assistant, Caller, User, Client)."
 
 
-def parse_text_transcripts(name: str, text: str) -> list[dict]:
-    """Plain-text format: 'Agent: ...' / 'Customer: ...' lines (continuation lines join the
-    previous message). Blocks are separated by a line of '---'; an optional first line
-    '# conversation_id: abc' names a block, otherwise the file name is used.
-    Blocks without any speaker line become records with no messages, which validation rejects."""
+def parse_text_transcripts(name: str, text: str) -> tuple[list[tuple[int, dict]], list[tuple[int, str]]]:
+    """Plain-text format: one speaker label per line, e.g. 'Customer: ...' / 'AI Agent: ...'
+    (lines without a label continue the previous message; text before the first label is ignored).
+    Calls are separated by a line of '---'; an optional first line '# conversation_id: abc' names a
+    call, otherwise the file name is used.
+
+    Returns (records, problems): records are (block_number, record); a block that has no speaker
+    lines, or a line that starts with an unrecognised 'Label:' (which would otherwise be merged into
+    the previous message and silently change who said what), becomes a problem with a clear message.
+    """
     stem = re.sub(r"[^A-Za-z0-9_.:-]", "-", Path(name).stem)[:100] or "upload"
     blocks = re.split(r"(?m)^\s*---+\s*$", text)
-    records = []
+    records: list[tuple[int, dict]] = []
+    problems: list[tuple[int, str]] = []
     for n, block in enumerate([b for b in blocks if b.strip()], start=1):
         cid = stem if len(blocks) == 1 else f"{stem}-{n}"
         messages: list[dict] = []
-        for line in block.splitlines():
+        bad: Optional[str] = None
+        for lineno, line in enumerate(block.splitlines(), start=1):
             if (h := _ID_HEADER.match(line)) and not messages:
                 cid = h.group(1)
             elif (m := _SPEAKER.match(line)):
-                messages.append({"speaker": m.group(1).lower(), "text": m.group(2)})
+                label = " ".join(m.group(1).lower().split())
+                messages.append({"speaker": "agent" if label in AGENT_LABELS else "customer", "text": m.group(2)})
+            elif (lbl := _LABEL_LIKE.match(line)):
+                bad = f"Unrecognised speaker label '{lbl.group(1).strip()}:' on line {lineno}. {LABEL_HELP}"
+                break
             elif line.strip() and messages:
                 messages[-1]["text"] += "\n" + line.strip()
-        records.append({"conversation_id": cid, "messages": messages})
-    return records
+        if bad is None and not messages:
+            bad = f"No speaker lines found. {LABEL_HELP}"
+        if bad:
+            problems.append((n, bad))
+        else:
+            records.append((n, {"conversation_id": cid, "messages": messages}))
+    return records, problems
 
 
 def load_records(name: str, data: bytes) -> LoadedInput:
@@ -113,14 +140,16 @@ def load_records(name: str, data: bytes) -> LoadedInput:
     except UnicodeDecodeError:
         raise InputError("File is not valid UTF-8 text.") from None
     lower = name.lower()
+    malformed_code = "invalid_json"
     if lower.endswith(".jsonl"):
         parsed = parse_jsonl(text.splitlines())
         records = [p.raw for p in parsed if p.error is None]
         positions = [p.line_no for p in parsed if p.error is None]
         malformed = [(p.line_no, p.error.message) for p in parsed if p.error is not None]
     elif lower.endswith(".txt"):
-        records = parse_text_transcripts(name, text)
-        positions, malformed = list(range(1, len(records) + 1)), []
+        pairs, malformed = parse_text_transcripts(name, text)
+        records, positions = [r for _, r in pairs], [n for n, _ in pairs]
+        malformed_code = "invalid_transcript"
     elif lower.endswith(".json"):
         try:
             payload = json.loads(text)
@@ -144,7 +173,8 @@ def load_records(name: str, data: bytes) -> LoadedInput:
     if total > MAX_UI_RECORDS:
         raise InputError(f"The file has {total} records; the dashboard limit is {MAX_UI_RECORDS}. "
                          "Use the API for larger batches.")
-    return LoadedInput(name=name, records=records, positions=positions, malformed=malformed)
+    return LoadedInput(name=name, records=records, positions=positions, malformed=malformed,
+                       malformed_code=malformed_code)
 
 
 def run_evaluation(loaded: LoadedInput, engine: Optional[RuleEngine] = None) -> Report:
@@ -155,7 +185,13 @@ def run_evaluation(loaded: LoadedInput, engine: Optional[RuleEngine] = None) -> 
     for line, msg in loaded.malformed:
         counts["rejected"] += 1
         issues.append({"position": line, "conversation_id": None, "outcome": "rejected",
-                       "code": "invalid_json", "detail": msg})
+                       "code": loaded.malformed_code, "detail": msg})
+    no_agent_ids = set()                     # conversations where no agent-side rule could have fired
+    for r in loaded.records:
+        if isinstance(r, dict) and isinstance(r.get("conversation_id"), str) and isinstance(r.get("messages"), list):
+            msgs = [m for m in r["messages"] if isinstance(m, dict)]
+            if msgs and not any(m.get("speaker") == "agent" for m in msgs):
+                no_agent_ids.add(r["conversation_id"])
     results: dict[str, EvaluationResult] = {}
     t0 = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="voiceguard-ui-", ignore_cleanup_errors=True) as tmp:
@@ -167,7 +203,8 @@ def run_evaluation(loaded: LoadedInput, engine: Optional[RuleEngine] = None) -> 
     elapsed = time.perf_counter() - t0
     return Report(source=loaded.name, records_read=len(loaded.records) + len(loaded.malformed),
                   outcome_counts=counts, results=list(results.values()), issues=issues,
-                  elapsed_s=elapsed, engine_fingerprint=engine.fingerprint)
+                  elapsed_s=elapsed, engine_fingerprint=engine.fingerprint,
+                  no_agent_conversations=sum(r.conversation_id in no_agent_ids for r in results.values()))
 
 
 def _evaluate_all(service, loaded, counts, issues, results) -> None:

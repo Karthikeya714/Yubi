@@ -46,3 +46,8 @@ or conflicting submissions (exactly one winner), hash-seed dependence (identical
   persistent SQLite connection per thread (see [scaling-analysis.md](scaling-analysis.md)).
 * **Concurrency** was tested with threads against one SQLite file, not with multiple server processes or machines.
 * All data used so far is synthetic or randomly generated; no real call data has been evaluated.
+* **Plain-text transcripts:** only the speaker labels listed in the README are recognised; any other `Label:` line
+  rejects that call. A continuation line that itself starts with a word and a colon (for example `Total: 5`) is
+  therefore treated as an unknown label. Timestamps in front of the label (`[10:00] Agent:`) are not supported.
+* **Conversations with no agent message** cannot trigger any agent-side rule; the dashboard and CLI warn about
+  them, but the API reports them as `clean` (it has no notion of which side is the AI agent being audited).

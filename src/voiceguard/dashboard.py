@@ -48,6 +48,10 @@ with st.container(horizontal=True):
     st.metric("Flagged share", f"{report.flagged_percent:.1f}%", border=True)
     st.metric("Processing time", f"{report.elapsed_s:.2f} s", border=True,
               help="Wall-clock time for validation, rule checks and database writes in this run.")
+if report.no_agent_conversations:
+    st.warning(f"{report.no_agent_conversations} of {report.processed} conversations contain no agent message, so the "
+               "agent-side rules (VG-001 to VG-004) could not be checked for them. If this is unexpected, check the "
+               "speaker labels in your file.", title="Some conversations could not be checked")
 ms = report.ms_per_conversation
 if ms is not None:
     st.caption(f"About {ms:.1f} ms per record on this machine, including validation and SQLite writes.")
@@ -78,7 +82,11 @@ shown = core.filter_findings(all_findings, list(sev or []), list(rules or []))
 active = [", ".join(sev) if sev else "any severity", ", ".join(rules) if rules else "any rule"]
 st.caption(f"Showing {len(shown)} of {len(all_findings)} findings ({active[0]}; {active[1]}).")
 if all_findings.empty:
-    st.success("No issues were detected in the processed conversations.")
+    if report.no_agent_conversations:
+        st.info("No issues were detected, but some conversations had no agent message and could not be checked "
+                "(see the warning above).")
+    else:
+        st.success("No issues were detected in the processed conversations.")
 elif shown.empty:
     st.info("No findings match the selected filters.")
 else:

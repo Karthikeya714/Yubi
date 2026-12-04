@@ -113,3 +113,35 @@ def test_txt_upload_flow():
     m = metrics(at)
     assert m["Conversations processed"] == "1" and m["Flagged conversations"] == "1"
     assert set(at.dataframe[-1].value["rule_id"]) == {"VG-002"}
+
+
+def _upload_and_run(name, data):
+    at = fresh()
+    at.segmented_control(key="source").set_value("Upload file").run()
+    at.file_uploader(key="upload").upload(name, data).run()
+    at.button(key="run").click().run()
+    assert not at.exception
+    return at
+
+
+def test_regression_pasted_transcript_with_ai_agent_label_is_flagged_not_clean():
+    at = _upload_and_run("call.txt", (
+        "customer: Hi, Am I speaking to XYZ bank\nAI Agent: Yes\n"
+        "customer: My transaction history is not showing\nAi Agent: Ok sir, Share me the screenshot\n").encode())
+    m = metrics(at)
+    assert m["Conversations processed"] == "1" and m["Flagged conversations"] == "1"
+    assert set(at.dataframe[-1].value["rule_id"]) == {"VG-001"}
+    assert not at.success                                      # must not claim "no issues"
+
+
+def test_customer_only_conversation_warns_and_does_not_claim_all_clear():
+    at = _upload_and_run("c.txt", b"Customer: hello\nCustomer: is anyone there?\n")
+    assert any("could not be checked" in w.proto.title for w in at.warning)
+    assert not at.success and any("could not be checked" in i.value for i in at.info)
+
+
+def test_unrecognised_label_shows_clear_message_in_issues_table():
+    at = _upload_and_run("c.txt", b"Customer: hi\nManager: hello\nAgent: yo\n---\nAgent: This call is recorded.\n")
+    assert at.warning and "1 rejected" in at.warning[0].value
+    detail = at.dataframe[0].value["detail"].iloc[0]
+    assert "Manager:" in detail and "Agent:" in detail

@@ -108,10 +108,16 @@ Choose **Sample data** (or upload a `.txt`, `.json` or `.jsonl` file of up to 5,
 breakdowns by severity and rule, and a findings table (filterable by severity and rule) with masked
 evidence and explanations. Each run uses its own temporary database, so numbers always describe
 the file you just loaded. The dashboard labels findings as *detected issues*, not proven violations.
-Plain-text files use one line per turn, starting with `Agent:` or `Customer:` (extra lines continue the
-previous turn). Separate several calls with a line of `---`; an optional first line
+Plain-text files use one line per turn, starting with a speaker label (case-insensitive): the AI agent side is
+`Agent`, `AI Agent`, `AI Voice Agent`, `Voice Agent`, `Virtual Agent`, `AI Assistant`, `Assistant`, `AI` or `Bot`;
+the customer side is `Customer`, `Caller`, `Client` or `User`. Lines without a label continue the previous turn,
+and text before the first label is ignored. A line that starts with any *other* `Label:` (for example `Manager:`)
+makes that call **rejected with a clear message** instead of being merged into the previous turn, because a wrong
+speaker would silently change the result. Separate several calls with a line of `---`; an optional first line
 `# conversation_id: my-id` names a call, otherwise the file name is used.
 See [data/sample_transcript.txt](data/sample_transcript.txt).
+If a conversation contains no agent message at all, the agent-side rules cannot be checked; the dashboard and
+`evaluate` command say so explicitly and do not show an "all clear".
 Manual verification steps: [docs/dashboard-manual-checklist.md](docs/dashboard-manual-checklist.md).
 
 ## Benchmarks

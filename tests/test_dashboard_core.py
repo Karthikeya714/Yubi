@@ -145,3 +145,59 @@ def test_txt_block_without_speaker_lines_is_rejected_safely():
 def test_txt_is_parsed_with_same_validation_as_json():
     rep = core.run_evaluation(core.load_records("x.txt", ("Agent: " + "a" * 6000).encode()))
     assert rep.outcome_counts["rejected"] == 1                                # message too long
+
+
+# ---- regression: speaker labels such as "AI Agent:" (a pasted transcript was silently mis-parsed) ----
+USER_CALL = (
+    "customer: Hi, Am I speaking to XYZ bank\n"
+    "AI Agent: Yes\n"
+    "customer: My transaction history is not showing\n"
+    "Ai Agent: Ok sir, Share me the screenshot of the payments made\n"
+)
+
+
+def test_regression_ai_agent_label_is_parsed_as_the_agent():
+    loaded = core.load_records("call.txt", USER_CALL.encode())
+    msgs = loaded.records[0]["messages"]
+    assert [m["speaker"] for m in msgs] == ["customer", "agent", "customer", "agent"]
+    assert msgs[1]["text"] == "Yes" and msgs[3]["text"].startswith("Ok sir")
+    rep = core.run_evaluation(loaded)
+    assert rep.processed == 1 and rep.no_agent_conversations == 0
+    assert [f.rule_id for f in rep.results[0].findings] == ["VG-001"]        # agent never mentions recording
+
+
+@pytest.mark.parametrize("label,speaker", [
+    ("Agent", "agent"), ("AGENT", "agent"), ("AI Agent", "agent"), ("ai  agent", "agent"), ("AI voice agent", "agent"),
+    ("Voice Agent", "agent"), ("Virtual Agent", "agent"), ("AI Assistant", "agent"), ("Assistant", "agent"),
+    ("AI", "agent"), ("Bot", "agent"), ("Customer", "customer"), ("CALLER", "customer"), ("Client", "customer"),
+    ("User", "customer"),
+])
+def test_speaker_label_aliases(label, speaker):
+    loaded = core.load_records("x.txt", f"{label}: hello there".encode())
+    assert loaded.records[0]["messages"] == [{"speaker": speaker, "text": "hello there"}]
+
+
+def test_unrecognised_label_is_rejected_not_merged_into_the_previous_turn():
+    text = "Customer: Hello\nManager: I will take over now\nAgent: Hi\n---\nAgent: This call is recorded."
+    rep = core.run_evaluation(core.load_records("x.txt", text.encode()))
+    assert rep.outcome_counts["rejected"] == 1 and rep.processed == 1          # block 1 rejected, block 2 fine
+    issue = rep.issues[0]
+    assert issue["code"] == "invalid_transcript" and issue["position"] == 1
+    assert "Manager:" in issue["detail"] and "line 2" in issue["detail"] and "AI Agent" in issue["detail"]
+
+
+def test_text_before_first_speaker_line_is_ignored_and_empty_block_rejected():
+    ok = core.load_records("x.txt", b"Call transcript 10 Jan\nAgent: Hi\nCustomer: Hello\n")
+    assert [m["speaker"] for m in ok.records[0]["messages"]] == ["agent", "customer"]
+    rep = core.run_evaluation(core.load_records("x.txt", b"no labels here at all\n---\nAgent: hi"))
+    assert rep.outcome_counts["rejected"] == 1 and "No speaker lines" in rep.issues[0]["detail"]
+
+
+def test_conversations_without_agent_messages_are_counted_so_clean_cannot_hide_unchecked():
+    text = "Customer: hi\nCustomer: anyone there?\n---\nAgent: This call may be recorded.\nCustomer: ok"
+    rep = core.run_evaluation(core.load_records("x.txt", text.encode()))
+    assert rep.processed == 2 and rep.flagged == 0 and rep.no_agent_conversations == 1
+    # same for JSON input
+    rows = [{"conversation_id": "c1", "messages": [{"speaker": "customer", "text": "hi"}]},
+            {"conversation_id": "c2", "messages": [{"speaker": "agent", "text": "This call may be recorded."}]}]
+    assert core.run_evaluation(core.load_records("x.json", json.dumps(rows).encode())).no_agent_conversations == 1

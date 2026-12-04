@@ -104,6 +104,9 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     print(f"{rep.source}: {rep.records_read} records read -> {rep.processed} conversations evaluated, "
           f"{rep.flagged} flagged ({rep.flagged_percent}%) in {rep.elapsed_s:.2f} s")
     print(f"Outcomes: {c}")
+    if rep.no_agent_conversations:
+        print(f"WARNING: {rep.no_agent_conversations} of {rep.processed} conversations contain no agent message, so "
+              "agent-side rules (VG-001 to VG-004) could not be checked for them; check the speaker labels.")
     for issue in rep.issues[:20]:
         print(f"  record {issue['position']}: {issue['outcome']} ({issue['code']}) {issue['detail']}")
     findings = [(r.conversation_id, f) for r in rep.results for f in r.findings]
