@@ -72,7 +72,7 @@ def test_json_formats():
 
 @pytest.mark.parametrize("name,data", [
     ("x.json", b"not json"), ("x.json", b'"a string"'), ("x.json", b"[]"), ("x.jsonl", b""),
-    ("x.jsonl", b"\n\n"), ("x.txt", b"{}"), ("x.jsonl", b"\xff\xfe\x00bad"),
+    ("x.jsonl", b"\n\n"), ("x.csv", b"{}"), ("x.txt", b""), ("x.jsonl", b"\xff\xfe\x00bad"),
     ("x.jsonl", b"\n".join([b"{}"] * (core.MAX_UI_RECORDS + 1))),
 ])
 def test_unloadable_inputs_raise_input_error(name, data):
@@ -101,3 +101,41 @@ def test_more_than_one_batch_chunk():
     rows = [conv(f"id-{i}") for i in range(1005)]
     rep = core.run_evaluation(core.load_records("x.json", json.dumps(rows).encode()))
     assert rep.processed == 1005 and rep.outcome_counts["evaluated"] == 1005
+
+
+# ---- .txt transcripts ----
+TXT = """Agent: Hello, this call may be recorded.
+Customer: Will my loan be approved?
+Agent: I guarantee it will be approved.
+   Really, no doubt at all.
+"""
+
+
+def test_txt_single_conversation_flagged():
+    loaded = core.load_records("My Call #1.txt", TXT.encode())
+    assert loaded.records[0]["conversation_id"] == "My-Call--1"          # sanitised file name
+    msgs = loaded.records[0]["messages"]
+    assert [m["speaker"] for m in msgs] == ["agent", "customer", "agent"]
+    assert msgs[2]["text"].endswith("\nReally, no doubt at all.")           # continuation line joined
+    rep = core.run_evaluation(loaded)
+    assert rep.processed == 1 and [f.rule_id for f in rep.results[0].findings] == ["VG-002"]
+
+
+def test_txt_multiple_blocks_ids_and_case_insensitive_labels():
+    text = ("# conversation_id: call-A\nAGENT: This call is recorded.\n---\n"
+            "agent: Hi there\ncustomer: hello\n---\n")
+    loaded = core.load_records("calls.txt", text.encode())
+    assert [r["conversation_id"] for r in loaded.records] == ["call-A", "calls-2"]
+    rep = core.run_evaluation(loaded)
+    assert rep.processed == 2 and rep.flagged == 1                            # second lacks disclosure
+
+
+def test_txt_block_without_speaker_lines_is_rejected_safely():
+    rep = core.run_evaluation(core.load_records("x.txt", b"just some notes SECRETX\n---\nAgent: hi\n"))
+    assert rep.outcome_counts["rejected"] == 1 and rep.processed == 1
+    assert "SECRETX" not in json.dumps(rep.issues)
+
+
+def test_txt_is_parsed_with_same_validation_as_json():
+    rep = core.run_evaluation(core.load_records("x.txt", ("Agent: " + "a" * 6000).encode()))
+    assert rep.outcome_counts["rejected"] == 1                                # message too long

@@ -6,6 +6,7 @@ exactly one evaluation run of exactly the records the user loaded.
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -74,6 +75,32 @@ def sample_input() -> tuple[str, bytes]:
     return SAMPLE_PATH.name, SAMPLE_PATH.read_bytes()
 
 
+_SPEAKER = re.compile(r"^\s*(agent|customer)\s*:\s?(.*)$", re.I)
+_ID_HEADER = re.compile(r"^\s*#\s*conversation_id\s*:\s*(\S+)\s*$", re.I)
+
+
+def parse_text_transcripts(name: str, text: str) -> list[dict]:
+    """Plain-text format: 'Agent: ...' / 'Customer: ...' lines (continuation lines join the
+    previous message). Blocks are separated by a line of '---'; an optional first line
+    '# conversation_id: abc' names a block, otherwise the file name is used.
+    Blocks without any speaker line become records with no messages, which validation rejects."""
+    stem = re.sub(r"[^A-Za-z0-9_.:-]", "-", Path(name).stem)[:100] or "upload"
+    blocks = re.split(r"(?m)^\s*---+\s*$", text)
+    records = []
+    for n, block in enumerate([b for b in blocks if b.strip()], start=1):
+        cid = stem if len(blocks) == 1 else f"{stem}-{n}"
+        messages: list[dict] = []
+        for line in block.splitlines():
+            if (h := _ID_HEADER.match(line)) and not messages:
+                cid = h.group(1)
+            elif (m := _SPEAKER.match(line)):
+                messages.append({"speaker": m.group(1).lower(), "text": m.group(2)})
+            elif line.strip() and messages:
+                messages[-1]["text"] += "\n" + line.strip()
+        records.append({"conversation_id": cid, "messages": messages})
+    return records
+
+
 def load_records(name: str, data: bytes) -> LoadedInput:
     """Parse an uploaded .json / .jsonl file into raw records without validating them."""
     if len(data) > MAX_FILE_BYTES:
@@ -88,6 +115,9 @@ def load_records(name: str, data: bytes) -> LoadedInput:
         records = [p.raw for p in parsed if p.error is None]
         positions = [p.line_no for p in parsed if p.error is None]
         malformed = [(p.line_no, p.error.message) for p in parsed if p.error is not None]
+    elif lower.endswith(".txt"):
+        records = parse_text_transcripts(name, text)
+        positions, malformed = list(range(1, len(records) + 1)), []
     elif lower.endswith(".json"):
         try:
             payload = json.loads(text)
@@ -104,7 +134,7 @@ def load_records(name: str, data: bytes) -> LoadedInput:
                              "object, or an object with a 'conversations' array.")
         positions, malformed = list(range(1, len(records) + 1)), []
     else:
-        raise InputError("Unsupported file type: use .json or .jsonl.")
+        raise InputError("Unsupported file type: use .txt, .json or .jsonl.")
     total = len(records) + len(malformed)
     if total == 0:
         raise InputError("The file contains no records.")

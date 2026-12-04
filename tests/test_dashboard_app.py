@@ -97,3 +97,15 @@ def test_clean_only_upload_shows_success():
     at.file_uploader(key="upload").upload("t.json", json.dumps(rows).encode()).run()
     at.button(key="run").click().run()
     assert metrics(at)["Flagged share"] == "0.0%" and at.success
+
+
+def test_txt_upload_flow():
+    at = fresh()
+    at.segmented_control(key="source").set_value("Upload file").run()
+    at.file_uploader(key="upload").upload(
+        "call.txt", b"Agent: This call may be recorded.\nCustomer: Hi\nAgent: I guarantee approval.\n").run()
+    at.button(key="run").click().run()
+    assert not at.exception
+    m = metrics(at)
+    assert m["Conversations processed"] == "1" and m["Flagged conversations"] == "1"
+    assert set(at.dataframe[-1].value["rule_id"]) == {"VG-002"}

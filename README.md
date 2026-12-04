@@ -59,11 +59,15 @@ rewritten); same id + different content → 409, original untouched.
 ```bash
 streamlit run src/voiceguard/dashboard.py     # http://localhost:8501
 ```
-Choose **Sample data** (or upload a `.json`/`.jsonl` file of up to 5,000 conversations), then
+Choose **Sample data** (or upload a `.txt`, `.json` or `.jsonl` file of up to 5,000 conversations), then
 **Run evaluation**. It shows conversations processed, flagged count and share, processing time,
 breakdowns by severity and rule, and a findings table (filterable by severity and rule) with masked
 evidence and explanations. Each run uses its own temporary database, so numbers always describe
 the file you just loaded. The dashboard labels findings as *detected issues*, not proven violations.
+Plain-text files use one line per turn, starting with `Agent:` or `Customer:` (extra lines continue the
+previous turn). Separate several calls with a line of `---`; an optional first line
+`# conversation_id: my-id` names a call, otherwise the file name is used.
+See [data/sample_transcript.txt](data/sample_transcript.txt).
 Manual verification steps: [docs/dashboard-manual-checklist.md](docs/dashboard-manual-checklist.md).
 
 ## Documentation

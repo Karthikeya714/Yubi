@@ -20,7 +20,8 @@ with st.container(border=True):
                                   default="Sample data", required=True, key="source")
     upload = None
     if source == "Upload file":
-        upload = st.file_uploader("Transcript file (.json or .jsonl)", type=["json", "jsonl"],
+        upload = st.file_uploader("Transcript file (.txt, .json or .jsonl)", type=["txt", "json", "jsonl"],
+                                  help="Text format: lines starting with Agent: or Customer:. Separate several calls with a line of ---.",
                                   key="upload")
     can_run = source == "Sample data" or upload is not None
     if st.button("Run evaluation", icon=":material/play_arrow:", type="primary",
