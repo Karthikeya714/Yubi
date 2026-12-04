@@ -28,12 +28,21 @@ class Severity(str, Enum):
         return ("low", "medium", "high", "critical").index(self.value)
 
 
+def _iso_only(v):
+    """Datetimes must be ISO-8601 strings: pydantic would otherwise accept numbers as Unix epochs."""
+    if v is None or isinstance(v, (str, datetime)):
+        return v
+    raise ValueError("must be an ISO-8601 datetime string")
+
+
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
 
     speaker: Literal["agent", "customer"]
     text: str = Field(max_length=MAX_TEXT_CHARS)
     timestamp: Optional[datetime] = None
+
+    _ts_iso = field_validator("timestamp", mode="before")(_iso_only)
 
     @field_validator("text")
     @classmethod
@@ -51,6 +60,8 @@ class Conversation(BaseModel):
     conversation_id: str = Field(pattern=CONVERSATION_ID_PATTERN)
     started_at: Optional[datetime] = None
     messages: list[Message] = Field(min_length=1, max_length=MAX_MESSAGES)
+
+    _started_iso = field_validator("started_at", mode="before")(_iso_only)
 
     @model_validator(mode="after")
     def _total_size(self) -> "Conversation":

@@ -40,8 +40,10 @@ Rule outputs are **detected issues for human review**, not proven violations.
 
 ## Implementation notes (Phase 3)
 * Text is normalised **length-preservingly** (curly quotes/dashes/nbsp folded 1:1), so `span` offsets index the original message text.
-* Evidence is a ≤200-char snippet; e-mails and any run of 6+ digits are masked (`[EMAIL]`, `[DIGITS]`, and `[CARD]/[SSN]/[PHONE]` for VG-003 matches) even when the finding comes from another rule.
+* Evidence is a ≤200-char snippet trimmed to whole words; e-mails and any token containing `@` and any 6+ digits separated by at most two non-digit characters are masked (`[EMAIL]`, `[DIGITS]`, and `[CARD]/[SSN]/[PHONE]` for VG-003 matches) even when the finding comes from another rule.
 * VG-003 reports each value once; a card is never also reported as a phone number.
 * Findings are sorted by (message index, span, rule id), so output is deterministic.
 * Disabled/unknown rule ids: unknown ids raise at engine construction.
 * Mixed naive/aware timestamps cannot be compared; VG-005 reports them as a low-severity finding rather than crashing.
+
+See [known-limitations.md](known-limitations.md) for the Phase 7 findings, the invariants and remaining limitations.

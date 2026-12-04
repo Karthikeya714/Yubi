@@ -4,7 +4,7 @@ Audits AI voice-agent call transcripts against configured policy rules and recor
 redacted evidence. Built for the VIT × Yubi challenge, Problem 4 (AI Voice Agent Safety & Invariant
 Verification). Findings are **detected issues for human review**, not proven violations.
 
-> Status: work in progress (Phases 0–6 complete). This README is extended in later phases
+> Status: work in progress (Phases 0–7 complete). This README is extended in later phases
 > (dashboard, benchmarks, one-command run, limitations).
 
 ## Setup
@@ -71,5 +71,6 @@ See [data/sample_transcript.txt](data/sample_transcript.txt).
 Manual verification steps: [docs/dashboard-manual-checklist.md](docs/dashboard-manual-checklist.md).
 
 ## Documentation
+* [docs/known-limitations.md](docs/known-limitations.md) — Phase 7 bugs found and fixed, invariants tested, what remains
 * [docs/requirements.md](docs/requirements.md) — scope, input/output formats, severity, storage
 * [docs/policy-rules.md](docs/policy-rules.md) — the 5 rules, examples, known false positives/negatives

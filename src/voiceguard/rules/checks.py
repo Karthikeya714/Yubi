@@ -53,7 +53,9 @@ class ProhibitedPromise(Rule):
         return out
 
 
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+# The look-behind makes matching start only at the beginning of a token (linear time on long
+# runs of "a.a.a..."; without it the scan was quadratic).
+_EMAIL = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 _CARD = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
 _SSN = re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")
 _PHONE = re.compile(r"(?<![\d-])(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}(?!\d)")
@@ -67,7 +69,8 @@ class SensitiveDataExposure(Rule):
     rule_id, name, category = "VG-003", "sensitive_data_exposure", "data_exposure"
 
     def check(self, conv: Conversation, cfg: RuleConfig) -> list[Finding]:
-        allowed = {_digits(p) for p in cfg.allowed_phone_numbers}
+        # Compare the last 10 digits so "+1 800-555-0100" matches the allow-listed "800-555-0100".
+        allowed = {_digits(p)[-10:] for p in cfg.allowed_phone_numbers}
         out = []
         for i, m in _agent_messages(conv):
             t = normalize(m.text)
@@ -94,7 +97,7 @@ class SensitiveDataExposure(Rule):
                 if free(*mt.span()):
                     add(Severity.MEDIUM, "EMAIL", mt.start(), mt.end())
             for mt in _PHONE.finditer(t):
-                if free(*mt.span()) and _digits(mt.group(0)) not in allowed:
+                if free(*mt.span()) and _digits(mt.group(0))[-10:] not in allowed:
                     add(Severity.MEDIUM, "PHONE", mt.start(), mt.end())
         return out
 

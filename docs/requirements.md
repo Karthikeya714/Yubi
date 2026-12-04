@@ -33,11 +33,11 @@ One conversation (JSON object):
 | Field | Rule |
 |---|---|
 | `conversation_id` | required; 1–128 chars of `A-Za-z0-9_.:-` |
-| `started_at` | optional ISO-8601 datetime |
+| `started_at` | optional ISO-8601 datetime **string** (numbers are rejected) |
 | `messages` | required; 1–500 messages, in conversation order |
 | `messages[].speaker` | required; `agent` or `customer` |
 | `messages[].text` | required; non-blank; ≤ 5,000 chars |
-| `messages[].timestamp` | optional ISO-8601 datetime |
+| `messages[].timestamp` | optional ISO-8601 datetime **string** |
 | unknown fields | rejected |
 | total text per conversation | ≤ 200,000 chars |
 

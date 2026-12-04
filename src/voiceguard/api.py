@@ -1,6 +1,7 @@
 """FastAPI layer. Pure transport: all policy logic lives in rules/service."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -23,6 +24,51 @@ from .validation import ValidationFailure
 log = logging.getLogger("voiceguard.api")
 MAX_BODY_BYTES = 10 * 1024 * 1024  # 10 MB, enforced via Content-Length
 DEFAULT_DB = "data/voiceguard.db"
+
+
+class BodyLimitMiddleware:
+    """Reject request bodies over `max_bytes`: by Content-Length up front, and by counting
+    streamed bytes so chunked uploads without a Content-Length cannot bypass the limit."""
+
+    def __init__(self, app, max_bytes: int):
+        self.app, self.max_bytes = app, max_bytes
+
+    async def _reject(self, send):
+        body = json.dumps({"error": {"code": "payload_too_large", "details": [],
+                                     "message": f"Request body exceeds {self.max_bytes} bytes."}}).encode()
+        await send({"type": "http.response.start", "status": 413,
+                    "headers": [(b"content-type", b"application/json"),
+                                (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        cl = dict(scope["headers"]).get(b"content-length", b"")
+        if cl.isdigit() and int(cl) > self.max_bytes:
+            return await self._reject(send)
+        total, exceeded = 0, False
+
+        async def counting_receive():
+            nonlocal total, exceeded
+            if exceeded:
+                return {"type": "http.disconnect"}
+            msg = await receive()
+            if msg["type"] == "http.request":
+                total += len(msg.get("body", b""))
+                if total > self.max_bytes:
+                    exceeded = True
+                    return {"type": "http.disconnect"}
+            return msg
+
+        async def guarded_send(msg):
+            if exceeded:                       # replace whatever the app answered with a 413
+                if msg["type"] == "http.response.start":
+                    await self._reject(send)
+                return
+            await send(msg)
+
+        await self.app(scope, counting_receive, guarded_send)
 
 
 class EvaluateResponse(BaseModel):
@@ -55,12 +101,7 @@ def create_app(service: Optional[EvaluationService] = None) -> FastAPI:
         return holder["svc"]
 
     # ---------- middleware & error handlers ----------
-    @app.middleware("http")
-    async def limit_body(request: Request, call_next):
-        cl = request.headers.get("content-length")
-        if cl and cl.isdigit() and int(cl) > MAX_BODY_BYTES:
-            return _err(413, "payload_too_large", f"Request body exceeds {MAX_BODY_BYTES} bytes.")
-        return await call_next(request)
+    app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
 
     @app.exception_handler(RequestValidationError)
     async def on_validation(request: Request, exc: RequestValidationError):
