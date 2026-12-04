@@ -49,3 +49,32 @@ def test_quick_benchmark_runs_end_to_end_and_layers_agree(tmp_path):
             assert r["p50_ms"] <= r["p95_ms"] <= r["p99_ms"] <= r["max_ms"]
     text = md.read_text(encoding="utf-8")
     assert "not a measurement of production capacity" in text and rep["environment"]["python"] in text
+
+
+def test_power_state_has_the_expected_shape():
+    p = bench.power_state()
+    assert set(p) == {"ac_power", "power_plan"} and p["ac_power"] in (True, False, None)
+
+
+def test_layers_filter_runs_only_the_selected_layers(tmp_path):
+    out = tmp_path / "r.json"
+    assert bench.main(["--quick", "--skip-http", "--layers", "engine,service", "--json", str(out)]) == 0
+    rep = json.loads(out.read_text(encoding="utf-8"))
+    assert {r["layer"] for r in rep["results"]} == {"engine", "service+sqlite"}
+    assert rep["config"]["layers"] == ["engine", "service"]
+    assert rep["problems"] == []
+
+
+def test_unknown_layer_is_rejected():
+    with pytest.raises(SystemExit):
+        bench.main(["--quick", "--layers", "engine,warp-drive"])
+
+
+def test_report_warns_when_the_run_was_on_battery(tmp_path, monkeypatch):
+    for ac, expect_warning in ((False, True), (True, False)):
+        monkeypatch.setattr(bench, "power_state", lambda ac=ac: {"ac_power": ac, "power_plan": "Balanced"})
+        md = tmp_path / f"r{ac}.md"
+        assert bench.main(["--quick", "--skip-http", "--layers", "engine", "--report", str(md)]) == 0
+        text = md.read_text(encoding="utf-8")
+        assert ("on battery power" in text) is expect_warning
+        assert ("BATTERY" in text) is expect_warning and "Power source / plan" in text

@@ -31,6 +31,7 @@ import math
 import os
 import platform
 import random
+import re
 import socket
 import sqlite3
 import statistics
@@ -298,6 +299,29 @@ def git_info() -> dict:
     return {"commit": run("rev-parse", "HEAD") or None, "dirty": bool(run("status", "--porcelain", "--", "src", "scripts"))}
 
 
+def power_state() -> dict:
+    """Power source and plan. A laptop on battery or a power-saver plan can throttle the CPU and skew timings."""
+    ac, plan = None, None
+    try:
+        if os.name == "nt":
+            class SystemPowerStatus(ctypes.Structure):
+                _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
+                            ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
+                            ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
+            st = SystemPowerStatus()
+            if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(st)):
+                ac = {0: False, 1: True}.get(st.ACLineStatus)          # 255 = unknown -> None
+            out = subprocess.run(["powercfg", "/getactivescheme"], capture_output=True, text=True, timeout=10).stdout
+            m = re.search(r"\(([^)]+)\)", out)
+            plan = m.group(1) if m else None
+        else:
+            for f in Path("/sys/class/power_supply").glob("A*/online"):
+                ac = f.read_text().strip() == "1"
+    except Exception:
+        pass
+    return {"ac_power": ac, "power_plan": plan}
+
+
 def environment() -> dict:
     pk = {}
     for name in ("fastapi", "uvicorn", "pydantic", "starlette", "httpx", "streamlit"):
@@ -313,7 +337,12 @@ def environment() -> dict:
 
 
 # ----------------------------------------------------------------------------- orchestration
+LAYER_KEYS = ("engine", "validate", "service", "threads", "anchor", "http-single", "http-batch")
+
+
 def run_benchmark(args) -> dict:
+    power_start = power_state()
+    want = lambda key: "all" in args.layers or key in args.layers
     results: list[dict] = []
     datasets = {}
     all_sizes = sorted(set(args.sizes) | set(args.db_sizes) | {args.http_size})
@@ -335,23 +364,30 @@ def run_benchmark(args) -> dict:
         print("Fast layers (no database)")
         for n in args.sizes:
             raws = datasets[n]
-            measure("engine", n, lambda: layer_engine(raws), args.repeats, lambda: layer_engine(warm))
-            measure("validate+engine", n, lambda: layer_validate_engine(raws), args.repeats,
-                    lambda: layer_validate_engine(warm))
+            if want("engine"):
+                measure("engine", n, lambda: layer_engine(raws), args.repeats, lambda: layer_engine(warm))
+            if want("validate"):
+                measure("validate+engine", n, lambda: layer_validate_engine(raws), args.repeats,
+                        lambda: layer_validate_engine(warm))
         print("Layers with SQLite")
         for n in args.db_sizes:
             raws = datasets[n]
             wsvc = lambda: layer_service(warm, tmp)
-            measure("service+sqlite", n, lambda: layer_service(raws, tmp), args.db_repeats, wsvc)
-            measure(f"service+sqlite x{args.threads} threads", n,
-                    lambda: layer_service(raws, tmp, threads=args.threads), args.db_repeats, wsvc)
-            measure("service+sqlite+anchor (experiment)", n, lambda: layer_service(raws, tmp, anchor=True),
-                    args.db_repeats, wsvc)
-        if not args.skip_http:
+            if want("service"):
+                measure("service+sqlite", n, lambda: layer_service(raws, tmp), args.db_repeats, wsvc)
+            if want("threads"):
+                measure(f"service+sqlite x{args.threads} threads", n,
+                        lambda: layer_service(raws, tmp, threads=args.threads), args.db_repeats, wsvc)
+            if want("anchor"):
+                measure("service+sqlite+anchor (experiment)", n, lambda: layer_service(raws, tmp, anchor=True),
+                        args.db_repeats, wsvc)
+        if not args.skip_http and (want("http-single") or want("http-batch")):
             print("HTTP (real uvicorn process)")
             n = args.http_size
-            measure("http single (POST /evaluate)", n, lambda: layer_http_single(datasets[n], tmp), 1)
-            measure("http batch (100 per request)", n, lambda: layer_http_batch(datasets[n], tmp), 1)
+            if want("http-single"):
+                measure("http single (POST /evaluate)", n, lambda: layer_http_single(datasets[n], tmp), 1)
+            if want("http-batch"):
+                measure("http batch (100 per request)", n, lambda: layer_http_batch(datasets[n], tmp), 1)
 
     # ---- correctness cross-checks: same dataset => same flagged/finding counts in every layer
     problems = []
@@ -366,13 +402,22 @@ def run_benchmark(args) -> dict:
             if (r["flagged"], r["findings"]) != (base["flagged"], base["findings"]):
                 problems.append(f"{r['layer']} n={n}: flagged/findings {(r['flagged'], r['findings'])} "
                                 f"!= {(base['flagged'], base['findings'])} of {base['layer']}")
-    return {"environment": environment(),
+    env = environment()
+    env["power_at_start"], env["power_at_end"] = power_start, power_state()
+    return {"environment": env,
             "config": {"seed": args.seed, "mean_messages": args.mean_messages, "sizes": args.sizes,
                        "db_sizes": args.db_sizes, "http_size": args.http_size, "threads": args.threads,
-                       "repeats": args.repeats, "db_repeats": args.db_repeats,
+                       "repeats": args.repeats, "db_repeats": args.db_repeats, "layers": args.layers,
                        "command": "python scripts/benchmark.py " + " ".join(sys.argv[1:])},
             "datasets": {str(n): dataset_stats(d) for n, d in datasets.items()},
             "results": results, "problems": problems}
+
+
+def _power_text(env: dict) -> str:
+    def one(p):
+        src = {True: "AC power", False: "BATTERY", None: "unknown source"}[p.get("ac_power")]
+        return f"{src}, plan {p.get('power_plan') or 'unknown'}"
+    return f"{one(env['power_at_start'])}; {one(env['power_at_end'])}"
 
 
 def to_markdown(rep: dict) -> str:
@@ -390,8 +435,13 @@ def to_markdown(rep: dict) -> str:
             ("Ruleset fingerprint", env["ruleset_fingerprint"]), ("Storage", env["storage_note"]),
             ("Seed / mean messages", f"{cfg['seed']} / {cfg['mean_messages']}"),
             ("Repeats (fast / SQLite layers)", f"{cfg['repeats']} / {cfg['db_repeats']}"),
-            ("Threads in threaded layer", cfg["threads"])]
+            ("Threads in threaded layer", cfg["threads"]),
+            ("Power source / plan (start; end)", _power_text(env))]
     L += [f"| {a} | {b} |" for a, b in rows]
+    if env["power_at_start"].get("ac_power") is False or env["power_at_end"].get("ac_power") is False:
+        L += ["", "> **Warning: this run was (at least partly) on battery power.** Laptops often throttle the CPU on "
+                  "battery, which can make timings several times slower and less repeatable. Treat these figures as "
+                  "a lower bound and re-run on AC power with a high-performance plan."]
     L += ["", "## Datasets (synthetic, seeded)", "", "| Conversations | Messages | Avg msgs/conv | Avg chars/conv | SHA-256 of dataset |",
           "|---|---|---|---|---|"]
     for n, d in sorted(rep["datasets"].items(), key=lambda x: int(x[0])):
@@ -434,10 +484,15 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--mean-messages", type=int, default=20)
     ap.add_argument("--skip-http", action="store_true")
+    ap.add_argument("--layers", default="all", help="comma list of: " + ", ".join(LAYER_KEYS) + " (default: all)")
     ap.add_argument("--quick", action="store_true", help="tiny smoke run")
     ap.add_argument("--json", help="write raw results here")
     ap.add_argument("--report", help="write a markdown report here")
     args = ap.parse_args(argv)
+    args.layers = [x.strip() for x in args.layers.split(",") if x.strip()]
+    unknown = [x for x in args.layers if x != "all" and x not in LAYER_KEYS]
+    if unknown or not args.layers:
+        ap.error(f"unknown layer(s) {unknown}; choose from {', '.join(LAYER_KEYS)} or 'all'")
     if args.quick:
         args.sizes, args.db_sizes, args.http_size, args.repeats = [200], [200], 100, 2
     print(f"VoiceGuard benchmark (seed {args.seed}) — python {platform.python_version()}")
