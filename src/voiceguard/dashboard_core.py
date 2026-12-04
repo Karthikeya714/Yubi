@@ -15,6 +15,7 @@ from typing import Any, Optional
 
 import pandas as pd
 
+from .paths import SAMPLE_FILE, data_file
 from .rules import RULE_IDS, RuleEngine
 from .schemas import MAX_BATCH_SIZE, EvaluationResult
 from .service import EvaluationService
@@ -23,7 +24,6 @@ from .validation import parse_jsonl
 
 MAX_UI_RECORDS = 5_000
 MAX_FILE_BYTES = 20 * 1024 * 1024
-SAMPLE_PATH = Path(__file__).resolve().parents[2] / "data" / "sample_conversations.jsonl"
 SEVERITIES = ("low", "medium", "high", "critical")
 OUTCOMES = ("evaluated", "duplicate", "conflict", "rejected", "error")
 
@@ -72,7 +72,8 @@ class Report:
 
 
 def sample_input() -> tuple[str, bytes]:
-    return SAMPLE_PATH.name, SAMPLE_PATH.read_bytes()
+    path = data_file(SAMPLE_FILE)
+    return path.name, path.read_bytes()
 
 
 _SPEAKER = re.compile(r"^\s*(agent|customer)\s*:\s?(.*)$", re.I)

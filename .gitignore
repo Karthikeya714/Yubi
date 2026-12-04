@@ -8,3 +8,4 @@ __pycache__/
 data/*.db
 bench_data/
 *.egg-info/
+output/

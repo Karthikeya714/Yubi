@@ -4,21 +4,54 @@ Audits AI voice-agent call transcripts against configured policy rules and recor
 redacted evidence. Built for the VIT × Yubi challenge, Problem 4 (AI Voice Agent Safety & Invariant
 Verification). Findings are **detected issues for human review**, not proven violations.
 
-> Status: work in progress (Phases 0–8 complete). This README is extended in later phases
-> (dashboard, benchmarks, one-command run, limitations).
+> Status: work in progress (Phases 0-9 complete; documentation is finalised in Phase 10).
 
-## Setup
+## Quick start - one command
+Prerequisite: **Python 3.11+** (developed and tested on 3.13). No API keys, accounts or network access are
+needed to run the demo; it uses only the bundled synthetic sample data.
+
 ```bash
+git clone <this repository> && cd <repository folder>
 python -m venv .venv
-.venv/Scripts/activate          # Windows;  source .venv/bin/activate on Linux/macOS
-pip install -r requirements.txt
-pip install -e . --no-deps
-python -m pytest                # run the tests
+.venv/Scripts/activate                  # Windows;   source .venv/bin/activate on Linux/macOS
+pip install -r requirements.txt && pip install -e . --no-deps
+python -m voiceguard demo               # <- the one command: runs the sample workflow end to end
 ```
+`demo` evaluates the 17 sample conversations through the real service and a real SQLite database
+(`output/demo.db`), prints a per-conversation table and summary, writes `output/demo-report.json`, and runs two
+checks: (1) every outcome equals `data/expected_outcomes.json`, (2) every result read back from SQLite equals a fresh
+evaluation. It exits with status 0 only if both pass. It takes about a second once the dependencies are installed.
+
+Other commands (same entry point):
+```bash
+python -m voiceguard evaluate my_calls.jsonl     # your own .txt / .json / .jsonl file, summary in the terminal
+python -m voiceguard serve                       # REST API on http://127.0.0.1:8000  (docs at /docs)
+python -m voiceguard dashboard                   # Streamlit dashboard on http://127.0.0.1:8501
+```
+
+### With Docker (`Dockerfile` provided)
+```bash
+docker build -t voiceguard .
+docker run --rm voiceguard                                    # runs the demo (default command)
+docker run --rm -p 8000:8000 voiceguard serve --host 0.0.0.0  # API
+docker run --rm -p 8501:8501 voiceguard dashboard --host 0.0.0.0
+docker run --rm --entrypoint python voiceguard -m pytest      # tests inside the image
+```
+The image installs the exact pinned set in `requirements.lock` and runs as a non-root user.
+**Status: the Dockerfile has not been build-tested yet** (the Docker daemon was not running when it was written); the
+non-Docker path above has been tested from a clean clone.
+
+### Tests
+```bash
+python -m pytest                    # run from the repository root (tests read data/ by relative path)
+```
+All dependencies are pinned: direct versions in `requirements.txt` / `pyproject.toml`, the complete tested
+environment in `requirements.lock` (a test keeps them consistent).
 
 ## Run the API
 ```bash
-VOICEGUARD_DB=data/voiceguard.db python -m uvicorn voiceguard.api:create_app --factory --port 8000
+python -m voiceguard serve                      # database: $VOICEGUARD_DB (default data/voiceguard.db)
+# equivalent: python -m uvicorn voiceguard.api:create_app --factory --port 8000
 ```
 Interactive docs: http://localhost:8000/docs . The SQLite file is created on first request.
 
@@ -33,7 +66,7 @@ Interactive docs: http://localhost:8000/docs . The SQLite file is created on fir
 
 All errors share one shape: `{"error": {"code": "...", "message": "...", "details": [...]}}`.
 Error bodies never echo transcript text or stack traces. Request bodies over 10 MB (by
-`Content-Length`) get 413.
+`Content-Length`, or by counting streamed bytes for chunked uploads) get 413.
 
 ### Examples
 ```bash
@@ -57,7 +90,7 @@ rewritten); same id + different content → 409, original untouched.
 
 ## Dashboard
 ```bash
-streamlit run src/voiceguard/dashboard.py     # http://localhost:8501
+python -m voiceguard dashboard                 # http://localhost:8501  (or: streamlit run src/voiceguard/dashboard.py)
 ```
 Choose **Sample data** (or upload a `.txt`, `.json` or `.jsonl` file of up to 5,000 conversations), then
 **Run evaluation**. It shows conversations processed, flagged count and share, processing time,

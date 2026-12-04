@@ -1,0 +1,12 @@
+.git
+.venv
+**/__pycache__
+*.pyc
+.pytest_cache
+*.egg-info
+*.db
+*.db-wal
+*.db-shm
+output/
+bench_data/
+remove_claude.py
