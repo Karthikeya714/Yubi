@@ -54,8 +54,8 @@ non-Docker path above has been tested from a clean clone.
 ```bash
 python -m pytest                    # run from the repository root (tests read data/ by relative path)
 ```
-With the core install the dashboard tests are skipped (269 passed, 4 skipped when last run); with
-`requirements-dashboard.txt` installed all 281 run. All dependencies are pinned: direct versions in
+With the core install the dashboard tests are skipped (355 passed, 4 skipped when last run); with
+`requirements-dashboard.txt` installed all 370 run. All dependencies are pinned: direct versions in
 `requirements.txt`, `requirements-dashboard.txt` and `pyproject.toml`, the complete tested environment in
 `requirements.lock` (used by the Dockerfile); a test keeps them consistent.
 

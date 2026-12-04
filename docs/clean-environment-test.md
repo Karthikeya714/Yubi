@@ -49,3 +49,20 @@ counted; the demo and the API do not need it.
   `pip install -r requirements.txt` resolved one transitive package (`idna`) to a newer version than the lock
   (3.21 vs 3.20) without problems.
 * Other Python versions: only 3.13.1 was tested (the project declares `>=3.11`).
+
+## Re-verification at commit `baf5369` (after the generalisation fixes)
+A second fresh clone (`C:gcleaninal2epo`), same method, every exit code checked:
+
+| Step | Result |
+|---|---|
+| `pip install -r requirements.txt` + `pip install -e . --no-deps` | exit 0 (42 s for the core install) |
+| `python -m voiceguard demo` | exit 0, 2 PASS, 17 processed / 10 flagged |
+| `python -m voiceguard evaluate` on a text transcript using `customer:` / `AI Agent:` labels | 1 conversation, flagged VG-001 (no recording disclosure), as expected |
+| `python -m pytest`, core install | **355 passed, 4 skipped** |
+| Live `python -m voiceguard serve`: `GET /health`, `POST /evaluate`, `GET /metrics/summary` | HTTP 200 / 201 / 200; the response flagged VG-001, VG-002, VG-003 (account number, high; e-mail, medium) and contained neither the account number nor the e-mail address |
+| `pip install -r requirements-dashboard.txt` | exit 0 (92 s) |
+| `python -m pytest`, with the dashboard extra | **370 passed** |
+| `python -m voiceguard dashboard --port 8789` | health endpoint `ok` after 1 s |
+
+Docker is still **not verified** (the daemon was not running).
+
