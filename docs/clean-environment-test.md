@@ -85,3 +85,15 @@ an explicit reason when those files or git are absent, and still run (and pass) 
 
 Time from `docker build` to a finished demo: about 145 s on this machine and network (142 s build + 3 s run), which is inside the
 three-minute limit but depends on network speed and on whether the base image is already cached.
+
+### Docker build from a fresh clone, no cache (commit `93d5b58`)
+To prove the image needs only committed files, the repository was cloned into an empty folder (60 tracked files, nothing else)
+and built with `docker build --no-cache`:
+
+| Step | Result |
+|---|---|
+| `docker build --no-cache -t voiceguard-clean .` | exit 0, **134 s** (the dependency install ran fresh; the only reused layer was `WORKDIR /app`; the `python:3.13-slim` base image was already on the machine, so its download is not included) |
+| `docker run --rm voiceguard-clean` | exit 0, 3 s, both checks PASS |
+| Build + run | **138 s**, inside the three-minute limit on this machine and network |
+| Tests inside that image | 367 passed, 3 skipped |
+
