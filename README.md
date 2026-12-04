@@ -34,7 +34,7 @@ python -m voiceguard dashboard                   # Streamlit dashboard on http:/
 core `requirements.txt` ≈ 36 s plus ≈ 17 s for `pip install -e .` (it fetches the build backend); the dashboard
 extra adds ≈ 108 s. Clone to finished demo took 71 s in total. Times depend on your network; details in
 [docs/clean-environment-test.md](docs/clean-environment-test.md).
-**Windows note:** keep the project path short (for example `C:g`). With a 122-character project path the Streamlit
+**Windows note:** keep the project path short (for example `C:/vg`). With a 122-character project path the Streamlit
 install failed with `No such file or directory` on very deeply nested files (Windows' 260-character path limit);
 a short path fixed it. I did not test the core install at long paths.
 
