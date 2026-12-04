@@ -1,6 +1,6 @@
 {
   "environment": {
-    "timestamp_utc": "2026-12-04T08:39:30+00:00",
+    "timestamp_utc": "2026-12-04T11:10:01+00:00",
     "os": "Windows-11-10.0.26300-SP0",
     "cpu": "12th Gen Intel(R) Core(TM) i7-12700H",
     "logical_cores": 20,
@@ -16,11 +16,19 @@
       "streamlit": "1.68.0"
     },
     "git": {
-      "commit": "10535fd4a0cb8360f81e0368043b26015ea615f2",
+      "commit": "9f2fe502f763206f32a6ecd6dfcd9ca3337f062a",
       "dirty": false
     },
-    "ruleset_fingerprint": "e27ced2db34a7d90",
-    "storage_note": "database in the OS temp directory; disk type not detected"
+    "ruleset_fingerprint": "e6e275b1b3e33b24",
+    "storage_note": "database in the OS temp directory; disk type not detected",
+    "power_at_start": {
+      "ac_power": true,
+      "power_plan": "Balanced"
+    },
+    "power_at_end": {
+      "ac_power": true,
+      "power_plan": "Balanced"
+    }
   },
   "config": {
     "seed": 42,
@@ -34,8 +42,11 @@
     "http_size": 500,
     "threads": 4,
     "repeats": 2,
-    "db_repeats": 1,
-    "command": "python scripts/benchmark.py --mean-messages 100 --sizes 1000 --db-sizes 2000 --http-size 500 --repeats 2 --json docs/benchmark-long-transcripts.json --report docs/benchmark-long-transcripts.md"
+    "db_repeats": 3,
+    "layers": [
+      "all"
+    ],
+    "command": "python scripts/benchmark.py --mean-messages 100 --sizes 1000 --db-sizes 2000 --http-size 500 --repeats 2 --db-repeats 3 --json docs/benchmark-long-transcripts.json --report docs/benchmark-long-transcripts.md"
   },
   "datasets": {
     "500": {
@@ -66,136 +77,142 @@
   "results": [
     {
       "n": 1000,
-      "elapsed_s": 2.104,
-      "throughput_per_s": 475.3,
-      "mean_ms": 2.104,
+      "elapsed_s": 3.2585,
+      "throughput_per_s": 306.9,
+      "mean_ms": 3.2585,
       "evaluated": 1000,
       "flagged": 227,
-      "findings": 313,
-      "p50_ms": 2.0621,
-      "p95_ms": 3.2254,
-      "p99_ms": 3.7668,
-      "max_ms": 7.4739,
+      "findings": 312,
+      "p50_ms": 3.2358,
+      "p95_ms": 4.9462,
+      "p99_ms": 5.6541,
+      "max_ms": 6.437,
       "runs": 2,
       "throughput_all_runs_per_s": [
-        475.3,
-        471.1
+        278.6,
+        306.9
       ],
       "layer": "engine",
       "dataset_n": 1000
     },
     {
       "n": 1000,
-      "elapsed_s": 2.2655,
-      "throughput_per_s": 441.4,
-      "mean_ms": 2.2655,
+      "elapsed_s": 3.535,
+      "throughput_per_s": 282.9,
+      "mean_ms": 3.535,
       "evaluated": 1000,
       "flagged": 227,
-      "findings": 313,
-      "p50_ms": 2.2652,
-      "p95_ms": 3.5132,
-      "p99_ms": 3.9298,
-      "max_ms": 4.4332,
+      "findings": 312,
+      "p50_ms": 3.5258,
+      "p95_ms": 5.4497,
+      "p99_ms": 6.4063,
+      "max_ms": 7.1407,
       "runs": 2,
       "throughput_all_runs_per_s": [
-        441.4,
-        435.4
+        277.8,
+        282.9
       ],
       "layer": "validate+engine",
       "dataset_n": 1000
     },
     {
       "n": 2000,
-      "elapsed_s": 4.7216,
-      "throughput_per_s": 423.6,
-      "mean_ms": 2.3608,
+      "elapsed_s": 6.068,
+      "throughput_per_s": 329.6,
+      "mean_ms": 3.034,
       "evaluated": 2000,
       "flagged": 459,
-      "findings": 630,
-      "p50_ms": 2.322,
-      "p95_ms": 3.5994,
-      "p99_ms": 4.3382,
-      "max_ms": 10.7171,
-      "runs": 1,
+      "findings": 629,
+      "p50_ms": 2.9968,
+      "p95_ms": 4.6601,
+      "p99_ms": 5.4712,
+      "max_ms": 12.2935,
+      "runs": 3,
       "throughput_all_runs_per_s": [
-        423.6
+        265.9,
+        332.8,
+        329.6
       ],
       "layer": "service+sqlite",
       "dataset_n": 2000
     },
     {
       "n": 2000,
-      "elapsed_s": 5.0665,
-      "throughput_per_s": 394.8,
-      "mean_ms": 2.5332,
+      "elapsed_s": 6.3438,
+      "throughput_per_s": 315.3,
+      "mean_ms": 3.1719,
       "evaluated": 2000,
       "flagged": 459,
-      "findings": 630,
-      "p50_ms": 2.6273,
-      "p95_ms": 49.1636,
-      "p99_ms": 115.3418,
-      "max_ms": 1224.5659,
-      "runs": 1,
+      "findings": 629,
+      "p50_ms": 3.4216,
+      "p95_ms": 35.8904,
+      "p99_ms": 145.528,
+      "max_ms": 1790.1259,
+      "runs": 3,
       "throughput_all_runs_per_s": [
-        394.8
+        321.1,
+        315.3,
+        309.1
       ],
       "layer": "service+sqlite x4 threads",
       "dataset_n": 2000
     },
     {
       "n": 2000,
-      "elapsed_s": 4.935,
-      "throughput_per_s": 405.3,
-      "mean_ms": 2.4675,
+      "elapsed_s": 6.2997,
+      "throughput_per_s": 317.5,
+      "mean_ms": 3.1499,
       "evaluated": 2000,
       "flagged": 459,
-      "findings": 630,
-      "p50_ms": 2.4286,
-      "p95_ms": 3.757,
-      "p99_ms": 4.4958,
-      "max_ms": 11.8896,
-      "runs": 1,
+      "findings": 629,
+      "p50_ms": 3.1042,
+      "p95_ms": 4.865,
+      "p99_ms": 5.5922,
+      "max_ms": 29.9027,
+      "runs": 3,
       "throughput_all_runs_per_s": [
-        405.3
+        317.7,
+        317.5,
+        315.1
       ],
       "layer": "service+sqlite+anchor (experiment)",
       "dataset_n": 2000
     },
     {
       "n": 500,
-      "elapsed_s": 1.8801,
-      "throughput_per_s": 265.9,
-      "mean_ms": 3.7602,
+      "elapsed_s": 2.246,
+      "throughput_per_s": 222.6,
+      "mean_ms": 4.4919,
       "evaluated": 500,
       "flagged": 118,
-      "findings": 166,
-      "p50_ms": 3.7435,
-      "p95_ms": 5.1304,
-      "p99_ms": 5.6942,
-      "max_ms": 12.3226,
+      "findings": 165,
+      "p50_ms": 4.4652,
+      "p95_ms": 6.0253,
+      "p99_ms": 7.0618,
+      "max_ms": 18.4257,
       "runs": 1,
       "throughput_all_runs_per_s": [
-        265.9
+        222.6
       ],
       "layer": "http single (POST /evaluate)",
       "dataset_n": 500
     },
     {
       "n": 500,
-      "elapsed_s": 1.3413,
-      "throughput_per_s": 372.8,
-      "mean_ms": 2.6826,
+      "elapsed_s": 1.6815,
+      "throughput_per_s": 297.4,
+      "mean_ms": 3.363,
       "evaluated": 500,
       "flagged": 118,
-      "findings": 166,
+      "findings": 165,
       "batch_size": 100,
       "requests": 5,
-      "request_p50_ms": 271.7,
-      "request_p95_ms": 274.99,
-      "request_max_ms": 274.99,
+      "request_p50_ms": 331.1,
+      "request_p95_ms": 350.88,
+      "request_max_ms": 350.88,
       "runs": 1,
       "throughput_all_runs_per_s": [
-        372.8
+        297.4
       ],
       "layer": "http batch (100 per request)",
       "dataset_n": 500

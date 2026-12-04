@@ -1,0 +1,20 @@
+VoiceGuard benchmark (seed 42) — python 3.13.1
+Fast layers (no database)
+  engine                             n=1000       1600.1/s  mean 0.625 ms  (3 run(s))
+  validate+engine                    n=1000        514.0/s  mean 1.946 ms  (3 run(s))
+  engine                             n=10000       477.1/s  mean 2.096 ms  (3 run(s))
+  validate+engine                    n=10000       487.1/s  mean 2.053 ms  (3 run(s))
+  engine                             n=50000      1584.0/s  mean 0.631 ms  (3 run(s))
+  validate+engine                    n=50000      1688.1/s  mean 0.592 ms  (3 run(s))
+Layers with SQLite
+  service+sqlite                     n=1000       1297.2/s  mean 0.771 ms  (1 run(s))
+  service+sqlite x4 threads          n=1000       1085.4/s  mean 0.921 ms  (1 run(s))
+  service+sqlite+anchor (experiment) n=1000       1275.0/s  mean 0.784 ms  (1 run(s))
+  service+sqlite                     n=5000       1273.1/s  mean 0.785 ms  (1 run(s))
+  service+sqlite x4 threads          n=5000       1209.1/s  mean 0.827 ms  (1 run(s))
+  service+sqlite+anchor (experiment) n=5000       1321.5/s  mean 0.757 ms  (1 run(s))
+HTTP (real uvicorn process)
+  http single (POST /evaluate)       n=1000        504.1/s  mean 1.984 ms  (1 run(s))
+  http batch (100 per request)       n=1000       1299.6/s  mean 0.769 ms  (1 run(s))
+All validity checks passed.
+exit=0

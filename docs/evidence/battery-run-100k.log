@@ -1,0 +1,10 @@
+VoiceGuard benchmark (seed 42) — python 3.13.1
+Fast layers (no database)
+  engine                             n=1000       1782.5/s  mean 0.561 ms  (1 run(s))
+  validate+engine                    n=1000       1691.0/s  mean 0.591 ms  (1 run(s))
+Layers with SQLite
+  service+sqlite                     n=100000      334.8/s  mean 2.987 ms  (1 run(s))
+  service+sqlite x4 threads          n=100000     1142.1/s  mean 0.875 ms  (1 run(s))
+  service+sqlite+anchor (experiment) n=100000     1210.1/s  mean 0.826 ms  (1 run(s))
+All validity checks passed.
+exit=0

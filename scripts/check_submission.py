@@ -10,12 +10,14 @@ Checks:
   * the required header fields are present
   * no [FILL: ...] placeholder is left (a warning normally, an error with --strict)
   * the benchmark figures quoted in SUBMISSION.md and README.md equal the recorded benchmark JSON files
+  * both documents state the number of tests pytest actually collects (run with the dashboard extras installed)
 """
 from __future__ import annotations
 
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -49,9 +51,19 @@ def expected_phrases() -> dict[str, str]:
     }
 
 
+def collected_test_count() -> int | None:
+    """Number of tests pytest collects (needs the dashboard extras installed to count the UI tests)."""
+    out = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-o", "addopts=", "-p", "no:cacheprovider"],
+                         cwd=ROOT, capture_output=True, text=True).stdout
+    m = re.search(r"(\d+) tests? collected", out)
+    return int(m.group(1)) if m else None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--strict", action="store_true", help="fail if [FILL: ...] placeholders remain")
+    ap.add_argument("--skip-test-count", action="store_true",
+                    help="do not compare the documented test count with pytest's collection (used by the unit test)")
     args = ap.parse_args()
     sub = (ROOT / "SUBMISSION.md").read_text(encoding="utf-8")
     errors: list[str] = []
@@ -88,6 +100,17 @@ def main() -> int:
                     errors.append(f"{doc_name} does not contain the recorded {name} figure: '{phrase}'")
     except (OSError, KeyError, StopIteration) as exc:
         errors.append(f"could not read the recorded benchmark evidence: {exc!r}")
+
+    n_tests = None if args.skip_test_count else collected_test_count()
+    if args.skip_test_count:
+        pass
+    elif n_tests is None:
+        warnings.append("could not count the collected tests")
+    else:
+        print(f"pytest collects {n_tests} tests")
+        for doc_name, text in (("SUBMISSION.md", sub), ("README.md", readme)):
+            if f"{n_tests} tests" not in text:
+                errors.append(f"{doc_name} does not state the current test count: '{n_tests} tests'")
 
     for w in warnings:
         print("WARNING:", w)

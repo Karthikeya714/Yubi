@@ -12,7 +12,7 @@ python scripts/benchmark.py --json docs/benchmark-results.json --report docs/ben
 
 | Item | Value |
 |---|---|
-| Run time (UTC) | 2026-12-04T08:34:21+00:00 |
+| Run time (UTC) | 2026-12-04T10:58:56+00:00 |
 | OS | Windows-11-10.0.26300-SP0 |
 | CPU | 12th Gen Intel(R) Core(TM) i7-12700H |
 | Logical cores | 20 |
@@ -20,12 +20,13 @@ python scripts/benchmark.py --json docs/benchmark-results.json --report docs/ben
 | Python | 3.13.1 |
 | SQLite | 3.45.3 |
 | Packages | fastapi 0.165.1, uvicorn 0.55.0, pydantic 2.14.4, starlette 1.10.0, httpx 0.29.0, streamlit 1.68.0 |
-| Git commit | 10535fd4a0cb |
-| Ruleset fingerprint | e27ced2db34a7d90 |
+| Git commit | 9f2fe502f763 |
+| Ruleset fingerprint | e6e275b1b3e33b24 |
 | Storage | database in the OS temp directory; disk type not detected |
 | Seed / mean messages | 42 / 20 |
 | Repeats (fast / SQLite layers) | 3 / 1 |
 | Threads in threaded layer | 4 |
+| Power source / plan (start; end) | AC power, plan Balanced; AC power, plan Balanced |
 
 ## Datasets (synthetic, seeded)
 
@@ -42,31 +43,31 @@ Headline = median run by throughput. Latency columns are per conversation (per r
 
 | Layer | Conversations | Throughput (conv/s) | Mean ms | p50 ms | p95 ms | p99 ms | Max ms | Flagged | Findings |
 |---|---|---|---|---|---|---|---|---|---|
-| engine | 1000 | 1589.5 | 0.629 | 0.622 | 0.951 | 1.070 | 1.426 | 232 | 323 |
-| validate+engine | 1000 | 1644.9 | 0.608 | 0.599 | 0.917 | 1.056 | 1.393 | 232 | 323 |
-| engine | 10000 | 1624.2 | 0.616 | 0.606 | 0.920 | 1.097 | 10.643 | 2371 | 3314 |
-| validate+engine | 10000 | 1532.6 | 0.652 | 0.646 | 0.973 | 1.135 | 2.587 | 2371 | 3314 |
-| engine | 50000 | 2066.3 | 0.484 | 0.479 | 0.720 | 0.836 | 19.914 | 11653 | 16070 |
-| validate+engine | 50000 | 1906.0 | 0.525 | 0.519 | 0.786 | 0.931 | 3.548 | 11653 | 16070 |
-| service+sqlite | 1000 | 1300.9 | 0.769 | 0.675 | 1.013 | 1.473 | 21.806 | 232 | 323 |
-| service+sqlite x4 threads | 1000 | 1200.6 | 0.833 | 0.703 | 16.386 | 64.225 | 337.566 | 232 | 323 |
-| service+sqlite+anchor (experiment) | 1000 | 1310.9 | 0.763 | 0.667 | 1.008 | 1.296 | 25.583 | 232 | 323 |
-| service+sqlite | 5000 | 1158.6 | 0.863 | 0.685 | 1.012 | 1.511 | 358.561 | 1185 | 1643 |
-| service+sqlite x4 threads | 5000 | 1188.6 | 0.841 | 0.723 | 15.715 | 49.402 | 1009.690 | 1185 | 1643 |
-| service+sqlite+anchor (experiment) | 5000 | 1276.9 | 0.783 | 0.673 | 1.003 | 1.856 | 51.018 | 1185 | 1643 |
-| http single (POST /evaluate) | 1000 | 515.4 | 1.940 | 1.843 | 2.213 | 2.652 | 26.768 | 232 | 323 |
-| http batch (100 per request) | 1000 | 1115.1 | 0.897 | – | – | – | – | 232 | 323 |
+| engine | 1000 | 1681.9 | 0.595 | 0.582 | 0.903 | 1.047 | 1.309 | 232 | 322 |
+| validate+engine | 1000 | 1611.8 | 0.620 | 0.608 | 0.946 | 1.097 | 1.639 | 232 | 322 |
+| engine | 10000 | 1669.4 | 0.599 | 0.592 | 0.898 | 1.066 | 4.363 | 2371 | 3308 |
+| validate+engine | 10000 | 1530.7 | 0.653 | 0.644 | 0.977 | 1.157 | 7.422 | 2371 | 3308 |
+| engine | 50000 | 1627.4 | 0.615 | 0.609 | 0.918 | 1.065 | 4.737 | 11653 | 16052 |
+| validate+engine | 50000 | 1535.5 | 0.651 | 0.647 | 0.969 | 1.121 | 8.549 | 11653 | 16052 |
+| service+sqlite | 1000 | 1267.7 | 0.789 | 0.742 | 1.134 | 1.450 | 8.444 | 232 | 322 |
+| service+sqlite x4 threads | 1000 | 1108.9 | 0.902 | 0.775 | 16.538 | 48.233 | 670.230 | 232 | 322 |
+| service+sqlite+anchor (experiment) | 1000 | 1264.6 | 0.791 | 0.757 | 1.133 | 1.339 | 8.756 | 232 | 322 |
+| service+sqlite | 5000 | 1229.0 | 0.814 | 0.764 | 1.135 | 1.411 | 16.501 | 1185 | 1638 |
+| service+sqlite x4 threads | 5000 | 1162.7 | 0.860 | 0.788 | 15.125 | 61.862 | 1426.388 | 1185 | 1638 |
+| service+sqlite+anchor (experiment) | 5000 | 1235.6 | 0.809 | 0.767 | 1.138 | 1.396 | 10.078 | 1185 | 1638 |
+| http single (POST /evaluate) | 1000 | 523.1 | 1.912 | 1.843 | 2.343 | 3.261 | 16.195 | 232 | 322 |
+| http batch (100 per request) | 1000 | 1162.0 | 0.861 | – | – | – | – | 232 | 322 |
 
-HTTP batch: 10 requests of 100 conversations; per-request latency p50 82.32 ms, p95 111.03 ms, max 111.03 ms.
+HTTP batch: 10 requests of 100 conversations; per-request latency p50 85.85 ms, p95 90.2 ms, max 90.2 ms.
 
 Throughput of every run (conv/s), to show run-to-run variation:
 
-* engine (n=1000): [1451.1, 1589.5, 1622.2]
-* validate+engine (n=1000): [1586.1, 1644.9, 1646.4]
-* engine (n=10000): [1624.2, 1651.9, 1492.2]
-* validate+engine (n=10000): [1480.1, 1543.0, 1532.6]
-* engine (n=50000): [1777.9, 2153.7, 2066.3]
-* validate+engine (n=50000): [1944.4, 1906.0, 1791.8]
+* engine (n=1000): [1671.8, 1681.9, 1686.2]
+* validate+engine (n=1000): [1606.2, 1611.8, 1630.0]
+* engine (n=10000): [1669.4, 1678.6, 1633.5]
+* validate+engine (n=10000): [1549.2, 1530.7, 1528.4]
+* engine (n=50000): [1609.3, 1639.2, 1627.4]
+* validate+engine (n=50000): [1536.3, 1522.4, 1535.5]
 
 ## Validity checks
 
