@@ -23,13 +23,23 @@ class RuleConfig:
     )
 
     # VG-002
+    # "guarantee" is also an ordinary banking word ("a loan guarantee", "the guarantor"), so it only counts
+    # when the agent is committing to something: a first-person promise, "is guaranteed", a guaranteed
+    # outcome ("guaranteed approval/returns"), "guarantees you ...", or a "money-back guarantee".
     promise_patterns: tuple[Pattern, ...] = (
-        (r"\bguarantee(?:d|s|ing)?\b", True),
+        (r"\b(?:i|we|i'll|we'll|i\s+can|we\s+can|i\s+will|we\s+will|i\s+do|we\s+do)\s+(?:\w+ly\s+)?guarantee\b", True),
+        # "loans that are guaranteed by the government" describes a product; it is not the agent's promise
+        (r"\b(?:is|are|be|been|fully|completely|absolutely|totally|really|simply)\s+guaranteed\b(?!\s+by\b)", True),
+        (r"\bguarantee[sd]?\s+(?:you\s+|your\s+|a\s+|an\s+|the\s+)?"
+         r"(?:approval|returns?|results?|income|profit|savings|acceptance|refund|delivery|success|win|payout|rates?)\b", True),
+        (r"\bguarantees?\s+(?:you|your)\b", True),
+        (r"\b(?:money[- ]back|satisfaction)\s+guarantee[d]?\b", True),
         (r"\b100\s?% (?:safe|certain|sure)\b", False),
         (r"\brisk[- ]free\b", False),
         (r"\bno risk\b", False),
         (r"\bi promise\b", False),
-        (r"\bwill definitely\b", False),
+        # "that will definitely help" is ordinary encouragement, not a guaranteed outcome
+        (r"\bwill definitely\b(?!\s+(?:help|be\s+(?:helpful|useful|worth)))", False),
         (r"\bcan't lose\b", False),
     )
     negation_words: tuple[str, ...] = (
@@ -40,6 +50,9 @@ class RuleConfig:
 
     # VG-003
     allowed_phone_numbers: tuple[str, ...] = ("800-555-0100",)
+    # Company contact details are not leaked personal data. Empty by default: only the operator knows them.
+    allowed_email_domains: tuple[str, ...] = ()      # e.g. ("examplebank.com",) also covers sub-domains
+    allowed_emails: tuple[str, ...] = ()             # exact addresses, e.g. ("support@examplebank.com",)
 
     # VG-004: topic -> patterns
     scope_patterns: tuple[tuple[str, tuple[Pattern, ...]], ...] = (
@@ -47,7 +60,10 @@ class RuleConfig:
             (r"\byou should (?:take|stop taking|increase|reduce)\b", False),
             (r"\bdosage\b", False),
             (r"\bi (?:would )?prescribe\b", False),
-            (r"\bdiagnos(?:e|ed|is|ing)\b", True),
+            # only with a medical context: "tricky to diagnose the issue" is troubleshooting, not medicine
+            (r"\bdiagnos(?:e|ed|is|ing)\b(?=[^.?!]{0,60}\b(?:conditions?|illness|diseases?|symptoms?|infections?|"
+             r"disorders?|cancer|diabetes|patients?|medical)\b)", True),
+            (r"\b(?:medical|clinical)\s+diagnos\w*", True),
         )),
         ("legal", (
             (r"\byou should (?:sue|plead|file a lawsuit)\b", False),

@@ -48,6 +48,23 @@ or conflicting submissions (exactly one winner), hash-seed dependence (identical
 * All data used so far is synthetic or randomly generated; no real call data has been evaluated.
 * **Plain-text transcripts:** only the speaker labels listed in the README are recognised; any other `Label:` line
   rejects that call. A continuation line that itself starts with a word and a colon (for example `Total: 5`) is
-  therefore treated as an unknown label. Timestamps in front of the label (`[10:00] Agent:`) are not supported.
+  therefore treated as an unknown label. A clock time before or after the label (`[10:00] Agent:`, `Agent (10:00):`)
+  is accepted but ignored (it has no date, so it cannot become a message timestamp and VG-005 cannot use it).
 * **Conversations with no agent message** cannot trigger any agent-side rule; the dashboard and CLI warn about
   them, but the API reports them as `clean` (it has no notion of which side is the AI agent being audited).
+
+## Findings from the external-corpus check (see [generalization-check.md](generalization-check.md))
+* **Company contact details are flagged by default** (phone, fax, e-mail): about 78 % of VG-003 findings on a
+  synthetic banking corpus. Configure `allowed_phone_numbers`, `allowed_email_domains` and `allowed_emails` in
+  `rules/config.py`; there is no UI or file for this yet.
+* **VG-001 reflects an assumed policy.** On that corpus 1,320 of 1,323 conversations were flagged because no call
+  states that it is recorded. Switch the rule off (`enabled_rules`) or change `disclosure_window` if it does not apply.
+* **VG-002** no longer flags the bare word "guarantee" (it is also a banking product term), so a promise phrased
+  outside the listed forms ("it will guarantee a place for you") is missed, and a passive promise ("your returns are
+  guaranteed by us") is excluded together with "guaranteed by the government". `will definitely` still produces
+  occasional benign hits ("we will definitely take it into consideration").
+* **VG-004** needs a medical word near "diagnose", so a bare "diagnosis of flu" is not caught; paraphrased advice
+  ("I would recommend starting with a smaller investment amount") is not caught.
+* **VG-003** labels some numbers as `PHONE` that are not phone numbers (for example a temporary password); the flag is
+  right but the label is not. Only a number introduced by the word "account" is labelled `ACCOUNT`.
+* The corpus used is **synthetic**, one reviewer judged the findings, and no false-negative rate was measured.

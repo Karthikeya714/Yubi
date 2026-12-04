@@ -110,8 +110,8 @@ evidence and explanations. Each run uses its own temporary database, so numbers 
 the file you just loaded. The dashboard labels findings as *detected issues*, not proven violations.
 Plain-text files use one line per turn, starting with a speaker label (case-insensitive): the AI agent side is
 `Agent`, `AI Agent`, `AI Voice Agent`, `Voice Agent`, `Virtual Agent`, `AI Assistant`, `Assistant`, `AI` or `Bot`;
-the customer side is `Customer`, `Caller`, `Client` or `User`. Lines without a label continue the previous turn,
-and text before the first label is ignored. A line that starts with any *other* `Label:` (for example `Manager:`)
+the customer side is `Customer`, `Caller`, `Client` or `User`. A clock time before or after the label (`[10:32] Agent:`, `Agent (10:32):`) is accepted and ignored.
+Lines without a label continue the previous turn, and text before the first label is ignored. A line that starts with any *other* `Label:` (for example `Manager:`)
 makes that call **rejected with a clear message** instead of being merged into the previous turn, because a wrong
 speaker would silently change the result. Separate several calls with a line of `---`; an optional first line
 `# conversation_id: my-id` names a call, otherwise the file name is used.
@@ -134,7 +134,16 @@ prototype figures, not a production capacity claim; run-to-run variation is abou
 was ~135 conversations/s before the storage fix. Full tables, environment, bottleneck analysis and what is *not*
 measured: [docs/scaling-analysis.md](docs/scaling-analysis.md), [docs/benchmark-results.md](docs/benchmark-results.md).
 
+## Checks on external data
+```bash
+python scripts/fetch_talkmap_sample.py --rows 8000 --offset 0 --out data/external/sample.jsonl   # public MIT-licensed synthetic corpus, needs network
+python scripts/review_findings.py data/external/sample.jsonl --per-rule 20                       # per-rule counts + random findings to read
+```
+Findings, fixes and limits of that spot check: [docs/generalization-check.md](docs/generalization-check.md). The data is
+git-ignored and not redistributed.
+
 ## Documentation
+* [docs/generalization-check.md](docs/generalization-check.md) - rules checked on an external banking-call corpus
 * [docs/scaling-analysis.md](docs/scaling-analysis.md) — bottleneck, measured scale vs 100,000 calls/day, limits
 * [docs/known-limitations.md](docs/known-limitations.md) — Phase 7 bugs found and fixed, invariants tested, what remains
 * [docs/requirements.md](docs/requirements.md) — scope, input/output formats, severity, storage

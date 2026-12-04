@@ -22,3 +22,4 @@ Cross-check: the totals in step 2 equal `data/expected_outcomes.json` (17 entrie
 | 13 | Upload a `.txt` with `customer:` / `AI Agent:` lines, e.g. `customer: Hi, am I speaking to XYZ bank` then `AI Agent: Yes` | 1 processed, 1 flagged, finding `VG-001`; no green "no issues" box |
 | 14 | Upload a `.txt` whose lines are all `Customer:` | Yellow "Some conversations could not be checked" warning; no green "no issues" box |
 | 15 | Upload a `.txt` containing a line starting `Manager: ...` | That call is rejected; the issues table names `Manager:` and the line number |
+| 16 | Upload a `.txt` with timestamps, e.g. `[10:00:03] AI Agent: Yes, this call may be recorded.` | Lines are parsed (timestamps ignored); no rejection |

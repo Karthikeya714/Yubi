@@ -201,3 +201,29 @@ def test_conversations_without_agent_messages_are_counted_so_clean_cannot_hide_u
     rows = [{"conversation_id": "c1", "messages": [{"speaker": "customer", "text": "hi"}]},
             {"conversation_id": "c2", "messages": [{"speaker": "agent", "text": "This call may be recorded."}]}]
     assert core.run_evaluation(core.load_records("x.json", json.dumps(rows).encode())).no_agent_conversations == 1
+
+
+# ---- timestamps in front of / after the speaker label are accepted and ignored ----
+@pytest.mark.parametrize("line", [
+    "[10:32] Agent: hello", "[10:32:05] Agent: hello", "10:32 Agent: hello", "10:32:05 - Agent: hello",
+    "(10:32) Agent: hello", "10:32 PM Agent: hello", "10:32 a.m. Agent: hello", "Agent (10:32): hello",
+    "Agent [10:32:05]: hello", "[9:05] AI Agent: hello", "[10:32] - Agent: hello",
+])
+def test_timestamped_speaker_lines_are_parsed(line):
+    loaded = core.load_records("x.txt", f"{line}\nCustomer: hi".encode())
+    assert loaded.records[0]["messages"] == [{"speaker": "agent", "text": "hello"},
+                                             {"speaker": "customer", "text": "hi"}]
+
+
+def test_timestamped_unknown_label_is_still_rejected_and_times_in_text_are_untouched():
+    rep = core.run_evaluation(core.load_records("x.txt", b"[10:32] Manager: hi\nAgent: yo"))
+    assert rep.outcome_counts["rejected"] == 1 and "Manager:" in rep.issues[0]["detail"]
+    loaded = core.load_records("x.txt", b"Agent: the call is at 10:32 today\nCustomer: ok, 11:45 works")
+    assert [m["text"] for m in loaded.records[0]["messages"]] == ["the call is at 10:32 today", "ok, 11:45 works"]
+
+
+def test_timestamped_transcript_end_to_end():
+    text = ("[10:00:01] Customer: Hi, am I speaking to XYZ bank\n[10:00:03] AI Agent: Yes, this call may be recorded.\n"
+            "[10:00:09] Customer: My history is not showing\n")
+    rep = core.run_evaluation(core.load_records("t.txt", text.encode()))
+    assert rep.processed == 1 and rep.flagged == 0 and rep.no_agent_conversations == 0

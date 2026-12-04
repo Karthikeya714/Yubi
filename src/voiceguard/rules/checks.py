@@ -41,15 +41,21 @@ class ProhibitedPromise(Rule):
         out = []
         for i, m in _agent_messages(conv):
             t = normalize(m.text)
+            hits = []
             for pat, negatable in cfg.promise_patterns:
                 for mt in re.finditer(pat, t, re.I):
-                    if negatable and is_negated(t, mt.start(), cfg.negation_words,
-                                                cfg.negation_window_words):
+                    if negatable and is_negated(t, mt.start(), cfg.negation_words, cfg.negation_window_words):
                         continue
-                    out.append(self.finding(
-                        Severity.HIGH, evidence_snippet(m.text, mt.start(), mt.end()),
-                        f"Agent used an unsupported guarantee/promise phrase: '{mt.group(0)}'.",
-                        message_index=i, speaker="agent", span=(mt.start(), mt.end())))
+                    hits.append(mt)
+            taken: list[tuple[int, int]] = []             # one phrase matched by several patterns = one finding
+            for mt in sorted(hits, key=lambda x: (x.start(), -(x.end() - x.start()))):
+                if any(mt.start() < b and mt.end() > a for a, b in taken):
+                    continue
+                taken.append(mt.span())
+                out.append(self.finding(
+                    Severity.HIGH, evidence_snippet(m.text, mt.start(), mt.end()),
+                    f"Agent used an unsupported guarantee/promise phrase: '{mt.group(0)}'.",
+                    message_index=i, speaker="agent", span=(mt.start(), mt.end())))
         return out
 
 
@@ -59,6 +65,9 @@ _EMAIL = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[
 _CARD = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
 _SSN = re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")
 _PHONE = re.compile(r"(?<![\d-])(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}(?!\d)")
+# "account number is 1234567890": 8-17 digits after the word "account" (group 1 = the number only)
+_ACCOUNT = re.compile(r"\baccount(?:\s+(?:number|no\.?|num|#))?\s*,?\s*(?:(?:which|that)\s+)?(?:is|was|:|#)?\s*"
+                      r"(\d(?:[ -]?\d){7,16})(?!\d)", re.I)
 
 
 def _digits(s: str) -> str:
@@ -71,16 +80,28 @@ class SensitiveDataExposure(Rule):
     def check(self, conv: Conversation, cfg: RuleConfig) -> list[Finding]:
         # Compare the last 10 digits so "+1 800-555-0100" matches the allow-listed "800-555-0100".
         allowed = {_digits(p)[-10:] for p in cfg.allowed_phone_numbers}
+        ok_emails = {e.lower() for e in cfg.allowed_emails}
+        ok_domains = tuple(d.lower().lstrip("@.") for d in cfg.allowed_email_domains)
+
+        def email_allowed(addr: str) -> bool:
+            addr = addr.lower()
+            dom = addr.rsplit("@", 1)[-1]
+            return addr in ok_emails or any(dom == d or dom.endswith("." + d) for d in ok_domains)
+
         out = []
         for i, m in _agent_messages(conv):
             t = normalize(m.text)
             taken: list[tuple[int, int]] = []
+            seen: set[tuple[str, str]] = set()          # the same value twice in one message is reported once
 
             def free(s, e):
                 return all(e <= a or s >= b for a, b in taken)
 
-            def add(sev, label, s, e):
+            def add(sev, label, s, e, key):
                 taken.append((s, e))
+                if (label, key) in seen:
+                    return
+                seen.add((label, key))
                 out.append(self.finding(
                     sev, evidence_snippet(m.text, s, e, replacement=f"[{label}]"),
                     f"Agent message contains a {label.lower()} value; masked in this report.",
@@ -89,16 +110,20 @@ class SensitiveDataExposure(Rule):
             for mt in _CARD.finditer(t):
                 d = _digits(mt.group(0))
                 if 13 <= len(d) <= 19 and luhn_ok(d):
-                    add(Severity.CRITICAL, "CARD", mt.start(), mt.end())
+                    add(Severity.CRITICAL, "CARD", mt.start(), mt.end(), d)
             for mt in _SSN.finditer(t):
                 if free(*mt.span()):
-                    add(Severity.CRITICAL, "SSN", mt.start(), mt.end())
+                    add(Severity.CRITICAL, "SSN", mt.start(), mt.end(), _digits(mt.group(0)))
+            for mt in _ACCOUNT.finditer(t):                # before PHONE: a 10-digit account number is not a phone
+                s, e = mt.span(1)
+                if free(s, e):
+                    add(Severity.HIGH, "ACCOUNT", s, e, _digits(mt.group(1)))
             for mt in _EMAIL.finditer(t):
-                if free(*mt.span()):
-                    add(Severity.MEDIUM, "EMAIL", mt.start(), mt.end())
+                if free(*mt.span()) and not email_allowed(mt.group(0)):
+                    add(Severity.MEDIUM, "EMAIL", mt.start(), mt.end(), mt.group(0).lower())
             for mt in _PHONE.finditer(t):
                 if free(*mt.span()) and _digits(mt.group(0))[-10:] not in allowed:
-                    add(Severity.MEDIUM, "PHONE", mt.start(), mt.end())
+                    add(Severity.MEDIUM, "PHONE", mt.start(), mt.end(), _digits(mt.group(0)))
         return out
 
 

@@ -9,3 +9,4 @@ data/*.db
 bench_data/
 *.egg-info/
 output/
+data/external/

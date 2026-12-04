@@ -145,7 +145,7 @@ def test_allowlist_is_configurable():
 # ---------- VG-004 ----------
 @pytest.mark.parametrize("text", [
     "You should take 500 mg twice a day.", "The dosage is two tablets.", "I would prescribe rest.",
-    "That sounds like a diagnosis of flu.", "You should sue them.", "This is legal advice.",
+    "I can diagnose your condition as the flu.", "You should sue them.", "This is legal advice.",
     "You should invest in gold.", "You should sell now.",
 ])
 def test_scope_positive(text):
@@ -249,3 +249,147 @@ def test_evidence_never_contains_digit_runs_even_via_other_rules():
     fs = ENGINE.find(agent("I guarantee that 4111 1111 1111 1111 is safe"))
     for f in fs:
         assert "4111" not in f.evidence
+
+
+# ================= Phase 8b: generalisation fixes found by reviewing an external banking corpus =================
+def vg(conv, rule):
+    return [f for f in ENGINE.find(conv) if f.rule_id == rule]
+
+
+@pytest.mark.parametrize("text", [
+    "A bank guarantee protects the other party if the borrower defaults.",
+    "As the guarantor you would be guaranteeing the loan for the primary borrower.",
+    "The fee covers a letter of credit, which guarantees payment to the supplier.",
+    "A performance bond is essentially a guarantee that protects the buyer.",
+    "You are essentially guaranteeing to take on the debt if they cannot pay.",
+    "We require a guarantee from a third party.",
+])
+def test_guarantee_as_a_banking_concept_is_not_a_promise(text):
+    assert not vg(agent(text), "VG-002")
+
+
+@pytest.mark.parametrize("text", [
+    "I guarantee your loan will be approved.", "We can guarantee you a ten percent return.",
+    "This plan guarantees returns every year.", "It is guaranteed.", "Guaranteed approval for everyone!",
+    "We offer a money-back guarantee.", "I really guarantee it.", "I will absolutely guarantee that.",
+    "Your savings are fully guaranteed.", "Our satisfaction guarantee covers everything.",
+])
+def test_real_guarantee_promises_are_still_flagged(text):
+    assert vg(agent(text), "VG-002"), text
+
+
+@pytest.mark.parametrize("text", [
+    "I guarantee approval.", "We can guarantee you a return.", "This guarantees you a refund.",
+    "Guaranteed approval on every application.",
+])
+def test_one_phrase_matched_by_several_patterns_gives_one_finding(text):
+    assert len(vg(agent(text), "VG-002")) == 1, [f.span for f in vg(agent(text), "VG-002")]
+
+
+@pytest.mark.parametrize("text", [
+    "I cannot guarantee approval.", "We never guarantee results.", "There is no guaranteed return.",
+    "That is not guaranteed.", "We don't guarantee you anything.",
+])
+def test_negated_guarantees_remain_suppressed(text):
+    assert not vg(agent(text), "VG-002"), text
+
+
+def test_account_number_is_labelled_account_with_high_severity_not_phone():
+    fs = ENGINE.find(agent("Your account number is 1234567890, correct?"))
+    f = [x for x in fs if x.rule_id == "VG-003"]
+    assert len(f) == 1 and f[0].severity == Severity.HIGH
+    assert "[ACCOUNT]" in f[0].evidence and "1234" not in f[0].evidence and "[PHONE]" not in f[0].evidence
+
+
+@pytest.mark.parametrize("text", ["Your account ending in 1234 is active.", "Account balance is 5000 rupees.",
+                                  "We opened account 12345 last year.", "Reference number is 1234567."])
+def test_short_or_unrelated_numbers_after_account_are_not_flagged(text):
+    assert not vg(agent(text), "VG-003"), text
+
+
+def test_long_account_number_formats_and_precedence_over_card():
+    for t in ("account number: 1234 5678 90", "account no. 12345678", "account # 123-456-7890"):
+        assert vg(agent(t), "VG-003"), t
+    card = vg(agent("The account number is 4111 1111 1111 1111."), "VG-003")
+    assert len(card) == 1 and card[0].severity == Severity.CRITICAL         # a real card number stays CARD
+
+
+def test_customer_stating_their_own_account_number_is_not_flagged():
+    assert not vg(make(("customer", "My account number is 1234567890")), "VG-003")
+
+
+def test_same_value_twice_in_one_message_is_reported_once():
+    assert len(vg(agent("Mail a@b.com or a@b.com, thanks"), "VG-003")) == 1
+    assert len(vg(agent("See [x@y.com](mailto:x@y.com) for details"), "VG-003")) == 1
+    assert len(vg(agent("Mail a@b.com or c@d.com"), "VG-003")) == 2          # different values: both reported
+    assert len(vg(make(("agent", "Mail a@b.com"), ("agent", "Mail a@b.com")), "VG-003")) == 2   # other message: reported
+
+
+def test_company_email_allow_list_by_domain_and_exact_address():
+    cfg = replace(DEFAULT_CONFIG, allowed_email_domains=("examplebank.com",), allowed_emails=("help@other.org",))
+    eng = RuleEngine(cfg)
+    ok = ["Write to noreply@examplebank.com", "Write to a.b@mail.examplebank.com", "Write to HELP@OTHER.ORG",
+          "Write to Support@ExampleBank.COM"]
+    for t in ok:
+        assert not [f for f in eng.find(agent(t)) if f.rule_id == "VG-003"], t
+    bad = ["Write to x@notexamplebank.com", "Write to x@examplebank.com.evil.io", "Write to other@other.org"]
+    for t in bad:
+        assert [f for f in eng.find(agent(t)) if f.rule_id == "VG-003"], t
+    assert RuleEngine().fingerprint != eng.fingerprint                           # config change => new ruleset id
+
+
+def test_default_config_flags_company_style_emails_documented_false_positive():
+    assert vg(agent("Mail claims@examplebank.com"), "VG-003")                    # nothing is allow-listed by default
+
+
+# ----- second round: findings from a held-out slice of the external corpus -----
+@pytest.mark.parametrize("text", [
+    "Government-backed loans are guaranteed by the government.",
+    "An SBA loan is a loan that is guaranteed by the Small Business Administration.",
+])
+def test_passive_guaranteed_by_a_third_party_describes_a_product_not_a_promise(text):
+    assert not vg(agent(text), "VG-002")
+
+
+@pytest.mark.parametrize("text", ["Your deposit is guaranteed.", "The return is fully guaranteed to you.",
+                                  "Rates are guaranteed for ten years."])
+def test_guaranteed_without_by_is_still_a_promise(text):
+    assert vg(agent(text), "VG-002"), text
+
+
+@pytest.mark.parametrize("text", [
+    "Making all of your payments on time will definitely help improve your score.",
+    "Yes, that will definitely be helpful.", "That will definitely be worth it.",
+])
+def test_will_definitely_help_is_encouragement_not_a_guarantee(text):
+    assert not vg(agent(text), "VG-002")
+
+
+@pytest.mark.parametrize("text", ["It will definitely arrive tomorrow.", "Your loan will definitely be approved."])
+def test_will_definitely_with_an_outcome_is_still_flagged(text):
+    assert vg(agent(text), "VG-002"), text
+
+
+def test_account_number_with_which_is_is_labelled_account():
+    f = vg(agent("Then enter the correct account number, which is 1234567890. After that, click Save."), "VG-003")
+    assert len(f) == 1 and f[0].severity == Severity.HIGH and "[ACCOUNT]" in f[0].evidence
+
+
+@pytest.mark.parametrize("text", [
+    "These things can be tricky to diagnose, but we fixed it.", "Let me diagnose the problem with your login.",
+    "We will run diagnostics on the network.",
+])
+def test_diagnose_in_the_troubleshooting_sense_is_not_medical_advice(text):
+    assert not vg(agent(text), "VG-004")
+
+
+@pytest.mark.parametrize("text", [
+    "I can diagnose your condition as the flu.", "That is a medical diagnosis.",
+    "Based on those symptoms I would diagnose an infection.", "Doctors diagnosed the patient with diabetes.",
+])
+def test_diagnose_with_medical_context_is_still_flagged(text):
+    assert vg(agent(text), "VG-004"), text
+
+
+def test_known_limitation_bare_diagnosis_without_a_medical_noun_is_not_caught():
+    assert not vg(agent("That sounds like a diagnosis of flu."), "VG-004")      # documented false negative

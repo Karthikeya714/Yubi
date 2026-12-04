@@ -111,7 +111,7 @@ def test_every_finding_traces_to_rule_message_span_and_evidence():
                 if f.rule_id in ("VG-002", "VG-004"):
                     assert any(re.search(p, normalize(m.text)[s:e], re.I) for p in pats)
                 if f.rule_id == "VG-003":
-                    assert re.search(r"\[(CARD|SSN|EMAIL|PHONE)\]", f.evidence)
+                    assert re.search(r"\[(CARD|SSN|EMAIL|PHONE|ACCOUNT)\]", f.evidence)
     assert {"VG-001", "VG-002", "VG-003", "VG-004"} <= set(seen)       # the fuzz really exercised rules
 
 
@@ -246,7 +246,7 @@ def card_variants():
 
 
 EMAILS = ["jane.roe@example.org", "x_y+tag@sub.mail-host.co.uk", "kq@mn.io"]
-OTHERS = ["123-45-6789", "(415) 555-0199", "+1 415 555 0199", "415.555.0199", "4155550199"]
+OTHERS = ["my account number is 9876543210", "account no. 1234 5678 90", "123-45-6789", "(415) 555-0199", "+1 415 555 0199", "415.555.0199", "4155550199"]
 
 
 def digit_windows(s, n=6):

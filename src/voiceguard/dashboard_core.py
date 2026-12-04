@@ -85,10 +85,14 @@ AGENT_LABELS = ("ai voice agent", "ai agent", "voice agent", "virtual agent", "a
                 "ai", "bot", "assistant")
 CUSTOMER_LABELS = ("customer", "caller", "client", "user")
 _label_re = lambda label: r"\s+".join(re.escape(w) for w in label.split())
+# An optional clock time before the label ("[10:32] Agent:", "10:32:05 - Agent:", "10:32 PM Agent:") or in
+# brackets after it ("Agent (10:32):") is accepted and ignored: it carries no date, so it cannot become a timestamp.
+_TS = r"(?:[\[(]?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?[\])]?\s*[-–—]?\s*)?"
+_PAREN = r"(?:\s*[\[(][^\])\n]{1,15}[\])])?"
 _SPEAKER = re.compile(
-    r"^\s*(" + "|".join(_label_re(l) for l in sorted(AGENT_LABELS + CUSTOMER_LABELS, key=len, reverse=True))
-    + r")\s*:\s?(.*)$", re.I)
-_LABEL_LIKE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9 _.\-]{0,29}?)\s*:(?:\s|$)")   # "Something: text"
+    r"^\s*" + _TS + r"(" + "|".join(_label_re(l) for l in sorted(AGENT_LABELS + CUSTOMER_LABELS, key=len, reverse=True))
+    + r")" + _PAREN + r"\s*:\s?(.*)$", re.I)
+_LABEL_LIKE = re.compile(r"^\s*" + _TS + r"([A-Za-z][A-Za-z0-9 _.\-]{0,29}?)" + _PAREN + r"\s*:(?:\s|$)", re.I)  # "Something: text"
 _ID_HEADER = re.compile(r"^\s*#\s*conversation_id\s*:\s*(\S+)\s*$", re.I)
 LABEL_HELP = "Start each line with Agent: or Customer: (also AI Agent, Bot, Assistant, Caller, User, Client)."
 

@@ -12,6 +12,12 @@ proves production-scale capacity.
 | 5× longer transcripts | [benchmark-long-transcripts.md](benchmark-long-transcripts.md) | `10535fd` |
 | Storage micro-benchmark | `python scripts/storage_microbench.py` | `scripts/storage_microbench.py` |
 
+> **Note on the ruleset:** the recorded runs below were made before the Phase 8b rule refinements
+> ([generalization-check.md](generalization-check.md)); their findings counts belong to that earlier ruleset
+> (see the ruleset fingerprint and commit in each file). A same-machine A/B afterwards showed the engine about
+> 15-25 % slower in the median with the refined rules, so the throughput figures here are somewhat optimistic for
+> the current code. The 100,000-conversation run was not repeated.
+
 Machine: Windows 11 laptop, 12th-gen Intel i7-12700H (20 logical cores), 15.7 GB RAM, Python 3.13.1,
 SQLite 3.45.3, other applications were running (at least the IDE). Data: seeded synthetic conversations, about 20 messages and
 865 characters each (long-transcript run: about 100 messages and 4,100 characters), roughly 23 % of which contain
