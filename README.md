@@ -20,8 +20,8 @@ python -m voiceguard demo               # <- the one command: runs the sample wo
 `demo` evaluates the 17 sample conversations through the real service and a real SQLite database
 (`output/demo.db`), prints a per-conversation table and summary, writes `output/demo-report.json`, and runs two
 checks: (1) every outcome equals `data/expected_outcomes.json`, (2) every result read back from SQLite equals a fresh
-evaluation. It exits with status 0 only if both pass. On the development machine the command itself took about 7 s
-wall-clock (mostly Python start-up; the evaluation of the 17 conversations takes ~0.03 s).
+evaluation. It exits with status 0 only if both pass. On the development machine the command took about 1 s
+wall-clock (the evaluation of the 17 conversations itself takes ~0.03 s).
 
 Other commands (same entry point):
 ```bash
@@ -31,7 +31,9 @@ pip install -r requirements-dashboard.txt        # optional: adds Streamlit + pa
 python -m voiceguard dashboard                   # Streamlit dashboard on http://127.0.0.1:8501
 ```
 **Install time (measured on the development machine, Windows 11, Python 3.13, home broadband, clean clone):**
-core `requirements.txt` ≈ 30 s; with the dashboard extra ≈ 2 min. Times depend on your network.
+core `requirements.txt` ≈ 36 s plus ≈ 17 s for `pip install -e .` (it fetches the build backend); the dashboard
+extra adds ≈ 108 s. Clone to finished demo took 71 s in total. Times depend on your network; details in
+[docs/clean-environment-test.md](docs/clean-environment-test.md).
 **Windows note:** keep the project path short (for example `C:g`). With a 122-character project path the Streamlit
 install failed with `No such file or directory` on very deeply nested files (Windows' 260-character path limit);
 a short path fixed it. I did not test the core install at long paths.
