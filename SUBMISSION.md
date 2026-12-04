@@ -1,10 +1,10 @@
 # VoiceGuard — Submission
 
 - **Problem:** 4 — AI Voice Agent Safety & Invariant Verification
-- **Candidate name:** [G.Karthikeya]
-- **Institution / roll no.:** [VIT Vellore, 23BCI0043]
+- **Candidate name:** G.Karthikeya
+- **Institution / roll no.:** VIT Vellore, 23BCI0043
 - **GitHub repository:** https://github.com/Karthikeya714/Yubi
-- **Target commit:** [FILL: final commit SHA, set at freeze]
+- **Target commit:** 1e35c4ef72680e68e588a542b24159478b3a7ab9
 
 ## 1. Problem Definition
 Operators of AI voice agents (target: 100,000 calls/day) need repeatable, explainable audits of call transcripts against stated policies. The assignment fixes no taxonomy, dataset or stack, so scope was frozen first: five deterministic rules, four severity levels, and one explicit claim: findings are *detected issues for human review*, not proven violations.
