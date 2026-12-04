@@ -1,7 +1,7 @@
 # VoiceGuard — Submission
 
 - **Problem:** 4 — AI Voice Agent Safety & Invariant Verification
-- **Candidate name:** [FILL: candidate name]
+- **Candidate name:** [G.Karthikeya]
 - **Institution / roll no.:** [FILL: institution and roll number]
 - **GitHub repository:** https://github.com/Karthikeya714/Yubi
 - **Target commit:** [FILL: final commit SHA, set at freeze]
