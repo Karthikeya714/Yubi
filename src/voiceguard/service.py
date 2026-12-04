@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from .rules import RuleEngine
-from .schemas import (MAX_BATCH_SIZE, BatchItemOutcome, BatchResult, ErrorBody, EvaluationResult)
+from .schemas import (MAX_BATCH_SIZE, BatchItemOutcome, BatchResult, Conversation, ErrorBody,
+                      EvaluationResult)
 from .storage import Storage, StorageError
 from .validation import ValidationFailure, parse_conversation
 
@@ -36,13 +37,13 @@ class EvaluationService:
         self.storage = storage
         self.engine = engine or RuleEngine()
 
-    def evaluate(self, raw: Any) -> Outcome:
+    def evaluate(self, raw: Any) -> Outcome:  # raw: untrusted dict, or an already-valid Conversation
         """Evaluate and store one conversation.
 
         Raises ValidationFailure, ConflictError, EvaluationError or StorageError;
         a failure is never reported as success and never leaves a partial record.
         """
-        conv = parse_conversation(raw)
+        conv = raw if isinstance(raw, Conversation) else parse_conversation(raw)
         chash = conv.content_hash()
 
         existing = self.storage.find_by_conversation(conv.conversation_id)

@@ -87,6 +87,10 @@ class Storage:
         finally:
             conn.close()
 
+    def ping(self) -> None:
+        with self._conn() as c:
+            c.execute("SELECT 1 FROM evaluations LIMIT 1")
+
     def find_by_conversation(self, conversation_id: str) -> Optional[StoredRef]:
         with self._conn() as c:
             row = c.execute("SELECT evaluation_id, content_hash FROM evaluations "
